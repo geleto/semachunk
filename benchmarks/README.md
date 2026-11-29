@@ -2,6 +2,10 @@
 
 The quality suite scores short-answer retrieval and editorial boundaries. The RAG suite searches complete contracts, research papers and collections of related and distracting passages. The Node performance suite measures batching and library time on large documents. Each run writes a new JSON file under `benchmarks/results/`. [Results and change log](LOG.md)
 
+For chunking comparisons through the public API, pass `{ rerank: false }` to `search` or `index.search` for **every** strategy. Keep the embedding model, search pool, reading budget and overlap filtering fixed. To isolate the placement of boundaries, apply the same passage scoring rule to both layouts. Evaluate strategy-specific ranking and the default BM25 blend separately as retrieval experiments. [Passage ranking study](results/2026-11-28-passage-reranking.md)
+
+For semantic chunking, prioritize how often the first five passages **together** cover all cited evidence. Inspect questions where blocks and semantic differ to see whether each extra passage supplies missing evidence or repeats material already retrieved. Report first-hit coverage, passage length and evidence F1 alongside the top-five result.
+
 The standalone `blocks` study compares section scoring, adjacent-chunk vectors and reading windows on the same 256-token structural chunks. It also measures the selected reader inside the combined `semantic` index. [Results and reproduction](results/2026-11-28-blocks-retrieval.md)
 
 ### Replaying results for the retired flat strategy

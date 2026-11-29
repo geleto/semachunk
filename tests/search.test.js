@@ -66,7 +66,7 @@ test('prepared documents can be appended and reordered with one query embedding 
     assert.deepEqual(hits.map(h=>[h.sourceId,h.documentIndex]),[['manual',1],['garden',0]]);
     assert.ok(hits.every(h=>h.chunk===docs[h.documentIndex].chunks[h.chunkIndex]));
     docs.reverse();
-    const [best] = await search(docs,query,{limit:1});
+    const [best] = await search(docs,query,{queryText:question,limit:1});
     assert.equal(best.sourceId,'manual');
     assert.equal(best.documentIndex,0);
     assert.equal(best.score,hits[0].score);
@@ -100,7 +100,7 @@ test('saved semantic documents reproduce custom-index scores and citations for b
     await assert.rejects(search(doc,'pump',{countTokens}),/text query/);
     const calls = [];
     const ask = async ts=>{calls.push(...ts); return ts.map(vectorFor);};
-    assert.deepEqual(await search(doc,'pump',{embedBatch:ask,countTokens}),await reference.search(query));
+    assert.deepEqual(await search(doc,'pump',{embedBatch:ask,countTokens}),await reference.search(query,{queryText:'pump'}));
     assert.deepEqual(calls,['pump']);
 });
 
@@ -164,10 +164,74 @@ test('prepared search validates dimensions, skips empty sources, and supports ad
     await assert.rejects(search(doc,[0]),/dimension/);
     await assert.rejects(search(doc,[0,0,NaN]),/finite/);
     await assert.rejects(search(doc,[1,2,3],{limit:-1}),/limit/);
+    await assert.rejects(search(doc,[1,2,3],{rerank:'false'}),/rerank must be a boolean/);
+    await assert.rejects(search(doc,[1,2,3],{queryText:17}),/queryText must be a string/);
+    await assert.rejects(search(doc,'a',false),/options in an object/);
     await assert.rejects(search(doc.chunks,[1,2,3]),/chunked document/);
     const reference = await createDocumentIndex([empty,doc],embedBatch,{includeSections:true,includeDocuments:true});
     const scoring = {sectionWeight:.2,documentWeight:.1,useContainedSections:true};
     const hits = await search([empty,doc],[0,1,0],scoring);
     assert.ok(hits.every(h=>h.documentIndex===1));
     assert.deepEqual(hits,await reference.search([0,1,0],scoring));
+});
+
+test('BM25 blends scores across the entire collection before the result limit',async()=>{
+    const texts = ['common coal','common ember','rare rare','ocean swell'];
+    const calls = [];
+    const embedBatch = async inputs=>{
+        calls.push(...inputs);
+        return inputs.map(text=>text==='ocean swell' ? [0,1] : [1,0]);
+    };
+    const documents = await Promise.all(texts.map(text=>chunk(text,{sourceId:text,index:true,embedBatch})));
+    documents.push(JSON.parse(JSON.stringify(documents[0])));
+    const vector = [1,0], question = 'RARE_common_rare';
+    const options = {limit:5,distinct:false};
+    calls.length = 0;
+    const hybrid = await search(documents,question,options);
+    assert.deepEqual(calls,[question]);
+    assert.deepEqual(hybrid.map(h=>h.documentIndex),[2,0,1,4,3]);
+    assert.deepEqual(await search(documents,vector,{...options,queryText:question,rerank:true}),hybrid);
+    const [first] = await search(documents,vector,{queryText:question,limit:1});
+    assert.deepEqual(first,hybrid[0]);
+
+    // Four distinct structural texts determine IDF. All five occurrences determine the z-scores.
+    const common = Math.log(2), rare = Math.log(10/3) * 2.2 * 2 / 3.2;
+    const mean = (3*common + rare) / 5;
+    const deviation = Math.sqrt((3*(common-mean)**2 + (rare-mean)**2 + mean**2) / 5);
+    assert.ok(Math.abs(first.score - (.85 * .5 + .15 * (rare-mean)/deviation)) < 1e-12);
+
+    const dense = await search(documents,vector,options);
+    assert.deepEqual(dense.map(h=>h.documentIndex),[0,1,2,4,3]);
+    assert.deepEqual(await search(documents,question,{...options,rerank:false}),dense);
+    for (const queryText of ['unknown','—','']) {
+        assert.deepEqual(await search(documents,vector,{...options,queryText}),dense);
+    }
+    const index = await createDocumentIndex(documents,embedBatch);
+    assert.deepEqual(await index.search(question,options),hybrid);
+    assert.deepEqual(await index.search(question,{...options,rerank:false}),dense);
+});
+
+test('BM25 follows the displayed window and rebuilds corpus statistics when the collection changes',async()=>{
+    const embedBatch = async inputs=>inputs.map(()=>[1]);
+    const settings = {strategy:'pack',maxChunkSize:0,maxPassageSize:60,index:true,embedBatch};
+    const unrelated = await chunk('Aside.',{...settings,sourceId:'a'});
+    const neighbor = await chunk('North. Märke. South.',{...settings,sourceId:'b'});
+    const docs = [unrelated];
+    const question = 'MÄRKE', vector = [1];
+    const options = {queryText:question,distinct:false,limit:10};
+    assert.equal((await search(docs,vector,options))[0].score,1);
+    docs.push(neighbor);
+    const core = await search(docs,vector,{...options,neighbors:0});
+    assert.equal(core[0].chunk.text,'Märke.');
+    const expanded = await search(docs,vector,options);
+    const north = expanded.find(h=>h.chunk.text==='North.');
+    assert.ok(north.context.text.includes('Märke.'));
+    assert.ok(north.score>expanded.find(h=>h.sourceId==='a').score);
+    assert.deepEqual(await search(docs,vector,{...options,neighbors:0}),core);
+
+    docs.reverse();
+    assert.deepEqual(await search(docs,vector,options),await (await createDocumentIndex(docs)).search(vector,options));
+    assert.equal((await search(docs,vector,options))[0].documentIndex,0);
+    docs[0] = JSON.parse(JSON.stringify(await chunk('East.',{...settings,sourceId:'c'})));
+    assert.deepEqual(await search(docs,vector,options),await search(docs,vector,{...options,rerank:false}));
 });

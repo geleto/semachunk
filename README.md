@@ -102,15 +102,21 @@ const options = {
     format: 'markdown', strategy: 'semantic', index: true, embedBatch, returnEmbedding: false
 };
 const handbook = await chunk(handbookMarkdown, { ...options, sourceId: 'handbook' });
-const [hit] = await search(handbook, 'When does coverage start?');
+const question = 'When does coverage start?';
+const [hit] = await search(handbook, question);
 
 const docs = [handbook];
 docs.push(await chunk(policyMarkdown, { ...options, sourceId: 'policy' }));
-const [questionVector] = await embedBatch(['When does coverage start?']);
-const hits = await search(docs, questionVector, { limit: 3 });
+const [questionVector] = await embedBatch([question]);
+const hits = await search(docs, questionVector, { queryText: question, limit: 3 });
+const baseline = await search(docs, question, { rerank: false, limit: 3 });
 ```
 
 `search(docOrDocs, query, options?)` returns a promise of ranked hits. The default `limit` is five across the collection. `docs[hit.documentIndex].chunks[hit.chunkIndex]` is the exact passage in `hit.chunk`. For a single document, `documentIndex` is zero. `hit.score` is the passage score. `hit.match` gives the best matching indexed detail or, when there is none, the core passage. Display `hit.context.text` and use `hit.context.citations` to cite it.
+
+Passage reranking is enabled by default. The current method scores the words in each displayed passage with BM25, standardizes both lexical and embedding-based scores across all candidates, and combines **85% embedding-based score and 15% BM25** before overlap filtering and the result limit. The blended `hit.score` is relative to that query and collection. A vector alone, or a query whose words give every passage the same lexical score, uses the original embedding-based scores. Supply `queryText` alongside a precomputed vector to enable the same lexical matching as a text query.
+
+Use `{ rerank: false }` to compare chunking strategies using their original embedding-based scores. The option applies to both `search()` and `index.search()`. Search builds its lexical index in memory on first use and reuses it for repeated queries on the same document or collection array.
 
 With `index: true`, `chunk` stores the distinct passage, paragraph and eligible section vectors in `doc.index`. Appending another indexed document reuses the vectors already prepared. When a source changes, replace its document in the array with a fresh `chunk` result. Set `returnEmbedding: false` to omit the extra copy of the core vector on each chunk. For a document created without an index, `search` can prepare the missing vectors on first use with `embedBatch` and reuse them in memory.
 

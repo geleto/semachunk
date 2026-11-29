@@ -1,4 +1,5 @@
 import { covers, sourceSpans } from './citations.js';
+import { createBM25Index, words } from './bm25.js';
 import { chunkContextParts, getChunkContext, passageFits } from './document.js';
 import { createBatchEmbedder } from './embeddings.js';
 import { vectorDirection } from './similarity.js';
@@ -7,6 +8,7 @@ import { adjacentSentences, chunkSentences, sentenceGroups } from './sentence-gr
 const branchTypes = new Set(['section','article','list','listItem','blockquote','object','array','footnoteDefinition']);
 const providers = new WeakMap();
 const compiledDocuments = new WeakMap();
+const lexicalIndexes = new WeakMap();
 
 function unit(vector, dimension) {
     if (!(Array.isArray(vector) || ArrayBuffer.isView(vector)) || !vector.length || vector.length !== dimension) {
@@ -278,17 +280,51 @@ async function compileIndex(documents, embed, provider, {
     };
 }
 
-function passageOptions({limit=5,neighbors=1,distinct=true,sectionWeight,documentWeight=0,useContainedSections=false}={}) {
+function passageOptions(options={}) {
+    if (!options || typeof options !== 'object' || Array.isArray(options)) {
+        throw new TypeError('Pass search options in an object, e.g. { rerank: false }.');
+    }
+    const {limit=5,neighbors=1,distinct=true,sectionWeight,documentWeight=0,useContainedSections=false,
+        rerank=true,queryText} = options;
     limitCheck(limit);
     if (neighbors !== 0 && neighbors !== 1) throw new RangeError('neighbors must be 0 or 1.');
+    if (typeof rerank !== 'boolean') throw new TypeError('rerank must be a boolean.');
+    if (queryText !== undefined && typeof queryText !== 'string') throw new TypeError('queryText must be a string.');
     const requested = sectionWeight === undefined ? 0 : sectionWeight;
     if (![requested,documentWeight].every(w=>Number.isFinite(w) && w>=0) || requested+documentWeight>1) {
         throw new RangeError('Routing weights must be nonnegative and sum to at most one.');
     }
-    return {limit,neighbors,distinct,sectionWeight,documentWeight,useContainedSections};
+    return {limit,neighbors,distinct,sectionWeight,documentWeight,useContainedSections,rerank,queryText};
 }
 
-async function searchIndexes(indexes,query,embed,options,countTokens) {
+function readingWindow(entry,neighbors,countTokens) {
+    if (!entry.contexts[neighbors]) {
+        const view = getChunkContext(entry.doc,entry.chunkIndex,{neighbors,countTokens});
+        const spans = sourceSpans(view);
+        entry.contexts[neighbors] = {view,spans,length:size(spans)};
+    }
+    return entry.contexts[neighbors];
+}
+
+function applyBM25(collection,indexes,ranking,neighbors,countTokens,terms) {
+    // A collection array may be appended to, reordered, or have a document replaced.
+    const key = indexes.length === 1 ? indexes[0] : collection;
+    let cached = lexicalIndexes.get(key);
+    if (!cached || cached.indexes.length !== indexes.length || indexes.some((index,i)=>index !== cached.indexes[i])) {
+        cached = {indexes, scorers:[]};
+        lexicalIndexes.set(key,cached);
+    }
+    if (!cached.scorers[neighbors]) {
+        const passages = ranking.map(({e})=>({
+            text:readingWindow(e,neighbors,countTokens).view.text,
+            structural:e.chunk.layout !== 'semantic'
+        }));
+        cached.scorers[neighbors] = createBM25Index(passages);
+    }
+    cached.scorers[neighbors](ranking,terms);
+}
+
+async function searchIndexes(indexes,query,embed,options,countTokens,collection) {
     const {limit,neighbors,distinct} = options;
     const first = indexes.find(index=>index.stats.chunks);
     if (!limit || !first) return [];
@@ -296,15 +332,16 @@ async function searchIndexes(indexes,query,embed,options,countTokens) {
         throw new RangeError('All documents must use embeddings of the same dimension.');
     }
     const q = unit(await queryVector(query,embed),first.dimension);
-    const ranking = indexes.flatMap((index,offset)=>index.rank(q,options,offset)).sort((a,b)=>b.score-a.score);
+    const ranking = indexes.flatMap((index,offset)=>index.rank(q,options,offset));
+    const text = typeof query === 'string' ? query : options.queryText;
+    if (options.rerank && text && ranking.length > 1) {
+        const terms = words(text);
+        if (terms.length) applyBM25(collection,indexes,ranking,neighbors,countTokens,terms);
+    }
+    ranking.sort((a,b)=>b.score-a.score);
     const hits = [], kept = new Map();
     for (const {e,score,best,documentIndex} of ranking) {
-        if (!e.contexts[neighbors]) {
-            const view = getChunkContext(e.doc,e.chunkIndex,{neighbors,countTokens});
-            const spans = sourceSpans(view);
-            e.contexts[neighbors] = {view,spans,length:size(spans)};
-        }
-        const shown = e.contexts[neighbors];
+        const shown = readingWindow(e,neighbors,countTokens);
         if (distinct) {
             const source = e.doc.sourceId ?? e.doc;
             const prior = kept.get(source) ?? [];
@@ -359,17 +396,18 @@ function indexForSearch(doc,provider,options,countTokens) {
 }
 
 /** Search one chunked document or a collection with one query and one global result limit. */
-export async function search(input,query,{embedBatch,countTokens,...options}={}) {
+export async function search(input,query,options={}) {
     const documents = documentList(input);
     const settings = passageOptions(options);
     if (!settings.limit || !documents.length) return [];
+    const {embedBatch,countTokens} = options;
     const provider = embedBatch ?? storedProvider(documents);
     const queryEmbed = createBatchEmbedder(provider,Infinity,0);
     const indexes = [];
     for (const doc of documents) {
         indexes.push(await indexForSearch(doc,embedBatch ?? documentProvider(doc) ?? provider,settings,countTokens));
     }
-    return searchIndexes(indexes,query,queryEmbed,settings,countTokens);
+    return searchIndexes(indexes,query,queryEmbed,settings,countTokens,input);
 }
 
 /** Build a shared index for custom retrieval keys, direct node searches and statistics. */

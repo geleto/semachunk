@@ -126,7 +126,7 @@ async function search(group,queries,global) {
         const index=await createDocumentIndex(docs,embed,{includeSections:true});
         for(const row of queries) {
             const text=documents.get(row.source).queries.get(row.question);
-            const hits=await index.search(text,{sectionWeight:.15});
+            const hits=await index.search(text,{sectionWeight:.15,rerank:false});
             assert.deepEqual(hits.map(h=>[h.sourceId,sourceSpans(h.context),tok.countTokens(h.context.text)]),expected(row,label));
             counts[global?'publicShared':'publicOriginal']++;
         }

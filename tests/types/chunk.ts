@@ -37,6 +37,8 @@ const typedEmbedding:Float32Array|undefined = single.chunk.embedding;
 const mdSection:number|null = single.chunk.sectionId;
 const docs = [prepared,json] as const;
 const [mixed] = await search(docs,'one',{embedBatch:embed});
+void search(docs,Float32Array.of(1),{queryText:'one'});
+void index.search('one',{rerank:false});
 const mixedVector:Float32Array|number[]|undefined = mixed.chunk.embedding;
 const mixedLayout:ChunkingStrategy = mixed.chunk.layout;
 void createDocumentIndex(prepared);
@@ -60,3 +62,5 @@ void chunk('One.',{strategy:'semantic-blocks',embedBatch:embed});
 void chunk('One.',{includeHierarchy:false});
 // @ts-expect-error Use the options object for the callback.
 void chunk('One.',embed);
+// @ts-expect-error The reranking switch is a named boolean.
+void search(docs,'one',{rerank:'false'});

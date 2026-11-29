@@ -157,6 +157,10 @@ export interface DocumentSearchOptions {
     neighbors?:0|1;
     /** Suppress windows sharing at least 75% of the shorter source span. Default true. */
     distinct?:boolean;
+    /** Rerank passages before overlap filtering and the result limit. Defaults to true. Currently blends in 15% BM25 when query words are available. */
+    rerank?:boolean;
+    /** Original query words for reranking when passing a precomputed query embedding. */
+    queryText?:string;
     useContainedSections?:boolean;
     sectionWeight?:number;
     documentWeight?:number;
@@ -165,6 +169,7 @@ export interface DocumentSearchHit<V extends Embedding = Embedding, C extends St
     sourceId?:string;
     documentIndex:number;
     chunkIndex:number;
+    /** Collection-relative blended score when BM25 distinguishes passages, otherwise the embedding-based passage score. */
     score:number;
     match:DocumentNode | SentenceGroup | C;
     chunk:C;

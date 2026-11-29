@@ -40,7 +40,7 @@ async function search(rowsToSearch,queries,pool) {
             const label=settingsStudy ? selected.modes[detail].replace(/\/15$/,'/'+weight*100) : 'both2048/'+detail+'/2048/0';
             for(const q of queries) {
                 const text=rows.get(q.doc).questions.get(q.id);
-                const hits=weight ? await index.search(text,{sectionWeight:weight}) : await index.search(text);
+                const hits=await index.search(text,{sectionWeight:weight || undefined,rerank:false});
                 const actual=hits.map(h=>[h.sourceId,sourceSpans(h.context),tokenizer.countTokens(h.context.text)]);
                 const target=q.hits[label].map(([source,v])=>{
                     const view=rows.get(source).ix.views[v];

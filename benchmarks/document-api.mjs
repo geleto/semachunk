@@ -157,7 +157,7 @@ async function score(rows,pool) {
             const key=row.doc.id+'\t'+q.id;
             if (!evidence.has(key)) evidence.set(key,{doc:row.doc.id,id:q.id,domain:domains.get(row.doc.id),hits:{}});
             for (const w of rangesOnly?[.15]:combined?[0,.15]:[0]) {
-                const hits=await index.search(vectors.get(sha256(q.text)),{sectionWeight:w});
+                const hits=await index.search(vectors.get(sha256(q.text)),{sectionWeight:w,rerank:false});
                 evidence.get(key).hits[[pool,name,w].join('/')]=hits.map(h=>[h.sourceId,canonicalSpans(byId.get(h.sourceId),h.context)]);
             }
         }

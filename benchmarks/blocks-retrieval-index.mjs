@@ -146,7 +146,7 @@ async function verify(profile,bank) {
                 const docs=group.map(d=>d.doc);
                 for (const {doc,qs} of group) for (const q of qs) {
                     assert.deepEqual(ref.questions[i].slice(1),[doc.sourceId,q.id]);
-                    const hits=await search(docs,q.vector);
+                    const hits=await search(docs,q.vector,{rerank:false});
                     const cited=hits.map(h=>[h.sourceId,sourceSpans(h.context),bank.countTokens(h.context.text)]);
                     assert.equal(sha256(JSON.stringify(cited)),hashes[i++],scope+' '+doc.sourceId+' '+q.id);
                 }
