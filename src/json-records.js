@@ -1,7 +1,7 @@
 import { packedRanges } from './packing.js';
 import { sentenceEnds, sentenceLocale } from './sentences.js';
 import { splitSpans } from './token-limit.js';
-import { hierarchicalBlocks } from './hierarchy.js';
+import { mergeAndSplitStructure } from './hierarchy.js';
 
 // On valid JSON a backslash always starts an escape. Match surrogate pairs first.
 const escape = /(?:\\u[dD][89abAB][\da-fA-F]{2}|[\uD800-\uDBFF])(?:\\u[dD][c-fC-F][\da-fA-F]{2}|[\uDC00-\uDFFF])|\\(?:u[\da-fA-F]{4}|.)/g;
@@ -49,7 +49,7 @@ export function jsonValueSpans(source, node, memberStart, bom, size, locale) {
         ([a, b]) => [a ? edges[a] : memberStart, edges[b + 1]]);
 }
 
-export function chunkJsonRecords(source, maxChunkSize, fits, locale, { parseTree, printParseErrorCode }, capture, fitsStructure) {
+export function chunkJsonRecords(source, maxChunkSize, fits, locale, { parseTree, printParseErrorCode }, capture) {
     locale = sentenceLocale(locale);
     const bom = source.charCodeAt(0) === 0xfeff ? 1 : 0;
     const errors = [];
@@ -72,7 +72,7 @@ export function chunkJsonRecords(source, maxChunkSize, fits, locale, { parseTree
 
     const within = fits && ((a, b) => fits(source.slice(a, b)));
     function value(node, start, pointer) {
-        return { node, start, end: bom + node.offset + node.length, pointer, structural:node.type==='array' || node.type==='object' };
+        return { node, start, end: bom + node.offset + node.length, pointer };
     }
     const tree = value(root, bom + root.offset, '');
     if (root.type === 'array' && root.children.length) tree.blocked = tree.separateChildren = true;
@@ -82,8 +82,8 @@ export function chunkJsonRecords(source, maxChunkSize, fits, locale, { parseTree
             return value(property ? child.children[1] : child, bom + child.offset, parent.pointer + '/' + key);
         });
     capture?.tree?.({roots:[tree],children});
-    const units = hierarchicalBlocks(source, [tree], {
-        maxChunkSize, fits, fitsStructure, children,
+    const units = mergeAndSplitStructure(source, [tree], {
+        maxChunkSize, fits, children,
         splitLeaf: ({ node, start, pointer }) => {
             const spans = jsonValueSpans(source, node, start, bom, maxChunkSize, locale);
             return splitJsonSpans(source, spans, within).map(([start, end]) => ({ start, end, pointer }));

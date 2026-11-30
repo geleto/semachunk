@@ -122,14 +122,14 @@ async function build(key,i,doc,bank,isStudentAid) {
             source:format==='markdown'?converted.markdown:doc.source};
         const {options,mapping}=await sourceOptions(input,[],bank.countTokens);
         const local=canonicalMapper(mapping),gold=format==='markdown'?converted.canonical:local;
-        const blocks=await chunkDocument(input.raw,{...options,strategy:'blocks',maxChunkSize:256,maxStructuralSize:256,maxPassageSize:512});
+        const blocks=await chunkDocument(input.raw,{...options,strategy:'blocks',maxChunkSize:256,maxStructuralMergeSize:256,maxPassageSize:512});
         const types={};
         for(const node of blocks.nodes) types[node.type]=(types[node.type]??0)+1;
         tree[format]=types;
         if(format==='html' && isStudentAid) { await studentAidHtml();continue; }
         function addView(v) {const spans=sourceSpans(v);return view(spans,gold(spans),bank.countTokens(v.text));}
         layouts[format+'/blocks']=semachunkLayout(blocks,blocks,keyFor,addView,bank.countTokens,false);
-        const sem=await chunkDocument(input.raw,{...options,strategy:'semantic-blocks',maxChunkSize:512,maxStructuralSize:256,
+        const sem=await chunkDocument(input.raw,{...options,strategy:'semantic-blocks',maxChunkSize:512,maxStructuralMergeSize:256,
             maxPassageSize:512,similarityThreshold:.15,joinParagraphs:true,embedBatch:embed});
         layouts[format+'/semantic']=semachunkLayout(sem,blocks,keyFor,addView,bank.countTokens,true);
         if(format==='text') continue;

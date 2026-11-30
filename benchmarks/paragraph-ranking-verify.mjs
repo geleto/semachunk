@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
-import {createDocumentIndex,getChunkContext} from '../src/index.js';
+import {createDocumentIndex,getChunkPassage} from '../src/index.js';
 import {studyLayout as chunkDocument} from './study-layouts.mjs';
 import {covers,sourceSpans} from '../src/citations.js';
 import {cache,sha256} from './corpora.mjs';
@@ -79,7 +79,7 @@ function candidates(d) {
     const sections=d.nodes.filter(n=>['section','article'].includes(n.type)&&n.text&&
         ps.filter(p=>covers(spans[n.id],spans[p.id])).length>=2).sort((a,b)=>norm(spans[a.id])-norm(spans[b.id]));
     return d.chunks.map((c,j)=>{
-        const geo=sourceSpans(c), read=getChunkContext(d,j), raw=sourceSpans(read);
+        const geo=sourceSpans(c), read=getChunkPassage(d,j), raw=sourceSpans(read);
         const members=c.nodeIds.filter(k=>ordinal.has(k));
         let para=members.filter(k=>!covers(spans[k],geo));
         if(!para.length)para=members.filter(k=>covers(spans[k],geo)&&d.nodes[k].text===c.text).slice(0,1);
@@ -127,7 +127,7 @@ async function search(group,queries,global) {
         for(const row of queries) {
             const text=documents.get(row.source).queries.get(row.question);
             const hits=await index.search(text,{sectionWeight:.15,rerank:false});
-            assert.deepEqual(hits.map(h=>[h.sourceId,sourceSpans(h.context),tok.countTokens(h.context.text)]),expected(row,label));
+            assert.deepEqual(hits.map(h=>[h.sourceId,sourceSpans(h.passage),tok.countTokens(h.passage.text)]),expected(row,label));
             counts[global?'publicShared':'publicOriginal']++;
         }
     }
@@ -153,8 +153,8 @@ try {
                     return texts.map(t=>vectors.get(sha256(t)));
                 };
                 const {options}=await sourceOptions(doc,[],tok.countTokens);
-                const layout=[await chunkDocument(doc.raw,{...options,maxChunkSize:256,maxStructuralSize:256,maxPassageSize:512}),
-                    await chunkDocument(doc.raw,{...options,strategy:'semantic-blocks',maxChunkSize:512,maxStructuralSize:256,maxPassageSize:512,
+                const layout=[await chunkDocument(doc.raw,{...options,maxChunkSize:256,maxStructuralMergeSize:256,maxPassageSize:512}),
+                    await chunkDocument(doc.raw,{...options,strategy:'semantic-blocks',maxChunkSize:512,maxStructuralMergeSize:256,maxPassageSize:512,
                         joinParagraphs:true,similarityThreshold:.15,embedBatch:embed})];
                 documents.set(doc.id,{ix,layout,scalar:layout.flatMap(candidates),queries:new Map(doc.questions.map(q=>[q.id,q.text]))});
             }

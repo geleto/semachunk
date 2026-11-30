@@ -1,5 +1,17 @@
 # Chunking improvements and benchmark results
 
+## 2026-11-30 - One budget for structural merging and splitting
+
+Removed the separate structural merge setting from new chunking calls. `maxChunkSize` now governs both accepting/merging whole structural blocks and descending into oversized original blocks; `mergeAndSplitStructure` names the shared traversal. Parent boundaries, the semantic companion layout's default target and the reading-passage ceiling remain in place. New node lookups and introductions use the reading budget; legacy snapshots retain their stored limits. The earlier studies measured the asymmetric two-budget policy and remain historical evidence, with an exact-runtime replay patch documented in [the benchmark guide](README.md). Validation: TypeScript, 186 runtime tests, and Chromium/Firefox window and worker checks passed. No new retrieval study was run for this simplification.
+
+## 2026-11-30 · Structural merge size sweep
+
+Swept merge limits 128, 192, 256, 320, 384, 448 and 512 with fixed 512-token chunk and passage budgets. Development selected 320/448 for further blocks comparisons and 192/448 for semantic, alongside reused 256/512 references. On 2,126 validation questions, the larger finalists did not establish an improvement over 256. With default reranking, semantic192 increased first-passage evidence F1 from 23.65% to 25.50% and shortened passages from 399.1 to 389.3 tokens; its top-five gain was uncertain, coverage varied by pool, and core count increased 26.2%. Kept the current default. [Full sweep and uncertainty](results/2026-11-30-structural-merge-sizes.md) · [Protocol](structural-merge-sizes-protocol.json)
+
+## 2026-11-29 · Separate structural merge budget versus one chunk budget
+
+Compared `maxStructuralMergeSize: 256` with `Infinity` through the current public API: 315 documents, 2,884 saved questions and 67,248 searches, with and without default reranking. At blocks256, all cores and returned passages were identical. On 2,126 validation questions, removing the cap from blocks512 changed dense first-hit coverage from 69.90% to 67.60%, top-five coverage from 91.36% to 92.66%, and first-passage evidence F1 from 22.34% to 18.56%. Semantic dense top-five coverage fell from 92.10% to 90.07%; default reranking made its pooled results similar, with regressions in some validation pools. Retained the current defaults. [Results, uncertainty and index footprint](results/2026-11-29-structural-merge-budget.md) · [Protocol](structural-merge-budget-protocol.json)
+
 ## 2026-11-27 · Semantic boundaries, weighted neighbors and answer delivery
 
 On 69 fresh documents, using the same sentence-assisted ranking and neighboring-chunk display gave 256-token structural blocks 71.5% complete first hits and uncapped .25 semantic groups 65.3% after citation review. Their top-five coverage was 93.1% and 92.5%. At .40, semantic cores outperformed equal-count, equal-group-size rotations by 11.5 points at rank one. A query-aware reader shortened strict first hits by 24% while retaining aggregate citation coverage in the 56-question audit. [Study and examples](results/2026-11-27-context-mixtures.md)

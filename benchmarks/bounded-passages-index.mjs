@@ -3,7 +3,7 @@ import {mkdir, readFile, writeFile, rename} from 'node:fs/promises';
 import {join} from 'node:path';
 import {gunzipSync,gzipSync} from 'node:zlib';
 import {studyLayout as chunkDocument} from './study-layouts.mjs';
-import {chunkContextParts} from '../src/document.js';
+import {chunkPassageParts} from '../src/document.js';
 import {covers,joinViews,sourceSpans} from '../src/citations.js';
 import {vectorDirection} from '../src/similarity.js';
 import {chunkSentences,sentenceGroups} from '../src/sentence-groups.js';
@@ -21,7 +21,7 @@ const protocol=JSON.parse(await readFile(new URL('./structural-limits-protocol.j
 const configs=new Map();
 function layout(name,strategy,target,upper=Infinity,threshold=.25,joined=true) {
     const options={strategy,maxChunkSize:target};
-    if (strategy==='blocks' || strategy==='semantic-blocks') options.maxStructuralSize=upper;
+    if (strategy==='blocks' || strategy==='semantic-blocks') options.maxStructuralMergeSize=upper;
     if (strategy==='semantic-blocks') Object.assign(options,{similarityThreshold:threshold,joinParagraphs:joined});
     configs.set(name,options);
 }
@@ -139,8 +139,8 @@ async function build(key,i,doc,bank) {
             assert.ok(!chunk.tokenLimitExceeded && count(chunk.text)<=target);
             const geometry=sourceSpans(chunk);
             const pa=chunk.nodeIds.filter(k=>parsed.nodes[k].type==='paragraph' && !covers(spans[k],geometry)).map(k=>id(parsed.nodes[k].text));
-            if (Number.isFinite(options.maxStructuralSize) && pa.length>=2) {
-                assert.ok(count(chunk.text)<=options.maxStructuralSize,'Multi-paragraph structural core exceeds its limit');
+            if (Number.isFinite(options.maxStructuralMergeSize) && pa.length>=2) {
+                assert.ok(count(chunk.text)<=options.maxStructuralMergeSize,'Multi-paragraph structural core exceeds its limit');
             }
             const strict=n=>!covers(sourceSpans(n),geometry);
             const detail={};
@@ -154,7 +154,7 @@ async function build(key,i,doc,bank) {
             const section=sections.find(n=>covers(spans[n.id],geometry) && !covers(geometry,spans[n.id]) && !covers(spans[n.id],spans[0]));
             const core=id(chunk.text), bare=addView([chunk],target), windows={};
             for(const cap of (settingsStudy?protocol.passageCaps:[512,1024,2048]).filter(c=>c>=target)) {
-                const parts=chunkContextParts(parsed,j,1,s=>count(s)<=cap);
+                const parts=chunkPassageParts(parsed,j,1,s=>count(s)<=cap);
                 windows[cap]={view:addView(parts,cap),sides:settingsStudy?[]:[parts[0],parts[2]].filter(v=>v?.text).map(v=>id(v.text))};
             }
             return {core,pa,detail,section:section?id(section.text):-1,bare,windows};

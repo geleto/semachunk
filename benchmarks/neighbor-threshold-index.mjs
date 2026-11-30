@@ -4,7 +4,7 @@ import {join} from 'node:path';
 import {gzipSync, gunzipSync} from 'node:zlib';
 import {studyLayout as chunkDocument} from './study-layouts.mjs';
 import {covers, joinViews, sourceSpans} from '../src/citations.js';
-import {chunkContextParts, passageFits} from '../src/document.js';
+import {chunkPassageParts, passageFits} from '../src/document.js';
 import {canonicalMapper, sourceOptions} from './bounded-source.mjs';
 import {cache, sha256} from './corpora.mjs';
 import {dimension, model, openReplay} from './encoder.mjs';
@@ -102,7 +102,7 @@ async function build(key, doc, i, bank, originalEdges=false) {
     if (wider) {
         const saved = await unzip(stem+'.json.gz'), layoutWindows = {};
         for (const cutoff of budget ? [.15,.55] : [.15,.40,.55,.75]) {
-            const docView = await chunkDocument(doc.raw,{...options,strategy:'semantic-blocks',maxChunkSize:512,maxStructuralSize:256,
+            const docView = await chunkDocument(doc.raw,{...options,strategy:'semantic-blocks',maxChunkSize:512,maxStructuralMergeSize:256,
                 maxPassageSize:512,similarityThreshold:cutoff,joinParagraphs:true,embedBatch:embed});
             const entries = saved.layouts[String(cutoff)];
             const centered = centeredPassage(docView,entries.map(c=>saved.views[c.bare].tokens));
@@ -153,7 +153,7 @@ async function build(key, doc, i, bank, originalEdges=false) {
         const opts = structural ? {strategy:'blocks',maxChunkSize:cutoff===null?256:512} :
             {strategy:'semantic-blocks',maxChunkSize:512,similarityThreshold:cutoff,joinParagraphs:true};
         const layout = cutoff===null ? 'blocks' : String(cutoff);
-        const d = await chunkDocument(doc.raw,{...options,...opts,maxPassageSize:512,maxStructuralSize:256,embedBatch:edgeEmbed});
+        const d = await chunkDocument(doc.raw,{...options,...opts,maxPassageSize:512,maxStructuralMergeSize:256,embedBatch:edgeEmbed});
         if (!spans) {
             structure = d;
             spans = d.nodes.map(sourceSpans);
@@ -173,7 +173,7 @@ async function build(key, doc, i, bank, originalEdges=false) {
             assert.ok(fits(c.text) && !c.tokenLimitExceeded);
             const core = sourceSpans(c);
             const section = sections.find(n => covers(spans[n.id],core) && !covers(core,spans[n.id]) && !covers(spans[n.id],spans[0]));
-            const parts = chunkContextParts(d,j,1,fits);
+            const parts = chunkPassageParts(d,j,1,fits);
             const window = joinViews(parts.filter(p => p?.text),'\n\n');
             const entry = {v:keyFor(c.text),pa:c.nodeIds.filter(n => paragraphs.has(n) && !covers(spans[n],core)).map(n => keyFor(d.nodes[n].text)),
                 section:section ? keyFor(section.text) : -1,bare:viewFor(c),win:viewFor(window)};

@@ -83,7 +83,7 @@ async function build(doc,key,i,bank,splitBank) {
         mapping:alignWhitespace((await parseTextTree(doc.raw,{inputFormat:'html'},true)).view,doc.source).citations
     } : await sourceOptions(doc,outlines[key]?.[i]?.headings??[],bank.countTokens);
     const canonical = canonicalMapper(mapping);
-    const opts = {...options,maxStructuralSize:256,maxPassageSize:512};
+    const opts = {...options,maxStructuralMergeSize:256,maxPassageSize:512};
     const combined = await chunk(doc.raw,{...opts,strategy:'semantic',maxChunkSize:512,
         similarityThreshold:.15,joinParagraphs:true,embedBatch:texts=>embed(texts,splitKeys,splitBank)});
     const blocks = {...combined,chunks:combined.chunks.filter(c=>c.layout==='blocks')};

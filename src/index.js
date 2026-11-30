@@ -3,7 +3,7 @@ import { documentNodes, finishDocument, orderedSectionRanges } from './document.
 import { prepareDocument } from './document-index.js';
 import { createBatchEmbedder } from './embeddings.js';
 import { defaultCharacterTarget, embedPassages, splitPassages, validateStrategy } from './passages.js';
-export { getChunkContext } from './document.js';
+export { getChunkPassage } from './document.js';
 export { createDocumentIndex, search } from './document-index.js';
 export { _printVersion } from './passages.js';
 
@@ -15,8 +15,7 @@ export async function chunk(text, options = {}) {
     }
     const {
         sourceId, format = 'text', strategy = 'blocks', sizeUnit = 'characters', embedBatch, countTokens,
-        sectionRanges = [], maxChunkSize, maxStructuralSize = sizeUnit === 'tokens' ?
-            DEFAULT_CONFIG.DOCUMENT_STRUCTURAL_TOKENS : DEFAULT_CONFIG.DOCUMENT_STRUCTURAL_CHARACTERS,
+        sectionRanges = [], maxChunkSize,
         maxPassageSize = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_PASSAGE_TOKENS : DEFAULT_CONFIG.DOCUMENT_PASSAGE_CHARACTERS,
         index = false, returnEmbedding = embedBatch != null, joinParagraphs = strategy === 'semantic', ...rest
     } = options;
@@ -25,16 +24,16 @@ export async function chunk(text, options = {}) {
     if (rest.separator !== undefined && strategy === 'semantic') throw new TypeError("separator requires 'blocks' or 'pack'.");
     if ('inputFormat' in rest || 'chunkingStrategy' in rest) throw new TypeError('Use format and strategy in chunk options.');
     if ('maxChunkTokens' in rest) throw new TypeError('Use maxChunkSize and sizeUnit to size chunks.');
+    if ('maxStructuralMergeSize' in rest || 'maxStructuralSize' in rest) {
+        throw new TypeError('Use maxChunkSize for both structural merging and splitting; remove the separate structural size option.');
+    }
     if (sizeUnit !== 'characters' && sizeUnit !== 'tokens') throw new TypeError("sizeUnit must be 'characters' or 'tokens'.");
     if (sizeUnit === 'tokens' && typeof countTokens !== 'function') throw new TypeError('Token sizing requires countTokens.');
     if (!Number.isSafeInteger(maxPassageSize) || maxPassageSize < 1) throw new RangeError('maxPassageSize must be a positive safe integer.');
-    if (maxStructuralSize !== Infinity && (!Number.isSafeInteger(maxStructuralSize) || maxStructuralSize < 1)) {
-        throw new RangeError('maxStructuralSize must be a positive safe integer or Infinity.');
-    }
     if (sourceId !== undefined && typeof sourceId !== 'string') throw new TypeError('sourceId must be a string.');
     if (typeof index !== 'boolean') throw new TypeError('index must be a boolean.');
     if (joinParagraphs && strategy !== 'semantic') throw new TypeError('joinParagraphs requires semantic.');
-    const blockTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_STRUCTURAL_TOKENS : defaultCharacterTarget(format);
+    const blockTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_CHUNK_TOKENS : defaultCharacterTarget(format);
     const target = maxChunkSize ?? (strategy === 'semantic' ? maxPassageSize : blockTarget);
     if (target !== Infinity && (!Number.isSafeInteger(target) || target < (sizeUnit === 'tokens' ? 1 : 0))) {
         throw new RangeError('Invalid maxChunkSize.');
@@ -45,13 +44,13 @@ export async function chunk(text, options = {}) {
     let nodes;
     const capture = {embed, characterCeiling:sizeUnit === 'characters' ? maxPassageSize : undefined,
         tree(tree) {nodes = documentNodes(text,tree,format);}};
-    const structuralLimit = Math.min(maxStructuralSize,maxPassageSize);
     const chunks = [];
     for (const layout of strategy === 'semantic' ? ['blocks','semantic'] : [strategy]) {
+        // Each layout uses one chunk budget for structural merging and splitting.
+        // The reading-passage ceiling also bounds its cores, including generated prefixes.
         const limit = layout === 'blocks' && strategy === 'semantic' ? Math.min(blockTarget,target) : target;
         const sizing = sizeUnit === 'tokens' ? {maxChunkSize:Infinity,maxChunkTokens:Math.min(limit,maxPassageSize),countTokens} :
             {maxChunkSize:limit};
-        capture.structuralLimit = layout !== 'pack' && structuralLimit < Math.min(limit,maxPassageSize) ? structuralLimit : undefined;
         const passages = await splitPassages(text,embedBatch,{...rest,...sizing,logging:rest.logging && !nodes,
             inputFormat:format,chunkingStrategy:layout,joinParagraphs:layout === 'semantic' && joinParagraphs,returnEmbedding:false},capture);
         for (const c of passages) {
@@ -67,6 +66,6 @@ export async function chunk(text, options = {}) {
         if (eligible.length) await embedPassages(eligible,embed);
     }
     const doc = finishDocument(sourceId,format,chunks,nodes ?? documentNodes(text,{roots:[],children:()=>[]},format),
-        sections,sizeUnit,maxPassageSize,countTokens,structuralLimit,strategy);
+        sections,sizeUnit,maxPassageSize,countTokens,strategy);
     return prepareDocument(doc,{index,embed,embedBatch,maxEmbeddingBatchSize:rest.maxEmbeddingBatchSize});
 }

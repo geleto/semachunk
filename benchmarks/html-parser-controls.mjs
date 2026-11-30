@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {gunzipSync} from 'node:zlib';
 import {studyLayout as chunkDocument} from './study-layouts.mjs';
 import {sourceSpans,joinViews} from '../src/citations.js';
-import {chunkContextParts,passageFits} from '../src/document.js';
+import {chunkPassageParts,passageFits} from '../src/document.js';
 import {chunkDocument as baseChunkDocument} from './.cache/html-parser/base/src/index.js';
 import {sourceOptions} from './bounded-source.mjs';
 import {centeredPassage} from './centered-passage.mjs';
@@ -44,16 +44,18 @@ async function verify(key,i,doc,bank) {
     const {options}=await sourceOptions(doc,headings[key]?.[i]?.headings??[],bank.countTokens);
     for (const [strategy,label] of [['blocks','blocks'],['semantic-blocks','0.15']]) {
         const semantic=strategy==='semantic-blocks';
-        const opts={...options,strategy,maxChunkSize:semantic?512:256,maxPassageSize:512,maxStructuralSize:256,
+        const opts={...options,strategy,maxChunkSize:semantic?512:256,maxPassageSize:512,maxStructuralMergeSize:256,
             similarityThreshold:.15,joinParagraphs:semantic,embedBatch:embed};
-        const actual=await chunkDocument(doc.raw,opts), previous=await baseChunkDocument(doc.raw,opts);
+        const {maxStructuralMergeSize,...previousOptions}=opts;
+        const actual=await chunkDocument(doc.raw,opts), previous=await baseChunkDocument(doc.raw,
+            {...previousOptions,maxStructuralSize:maxStructuralMergeSize});
         assert.deepEqual(actual.nodes,previous.nodes,doc.id+' hierarchy');
         assert.deepEqual(actual.chunks,previous.chunks,doc.id+' '+strategy);
         const entries=saved.layouts[label], centered=semantic&&centeredPassage(actual,actual.chunks.map(c=>bank.countTokens(c.text)));
         assert.equal(actual.chunks.length,entries.length);
         for (const [j,c] of actual.chunks.entries()) {
             assert.deepEqual(sourceSpans(c),saved.views[entries[j].bare].raw);
-            const parts=semantic?centered(j,'budget').parts:chunkContextParts(actual,j,1,passageFits(actual));
+            const parts=semantic?centered(j,'budget').parts:chunkPassageParts(actual,j,1,passageFits(actual));
             const win=joinViews(parts.filter(p=>p?.text),'\n\n');
             const archived=semantic?wide.views[wide.layouts[label][j].budget.win]:saved.views[entries[j].win];
             assert.deepEqual(sourceSpans(win),archived.raw);

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import * as api from '../src/index.js';
 
-const {chunk,createDocumentIndex,getChunkContext} = api;
+const {chunk,createDocumentIndex,getChunkPassage} = api;
 const topics = async texts=>texts.map(t=>t==='B.' || t==='D.' ? [1,0] : [0,1]);
 
 test('one chunk API returns a cited document for all formats and keeps both semantic layouts addressable',async()=>{
@@ -28,7 +28,7 @@ test('semantic search uses within-layout neighbors, bounded reading windows and 
     const text='A.\n\nB.\n\nC.\n\nD.\n\nE.';
     const countTokens=s=>s.length;
     const options={strategy:'semantic',embedBatch:topics,returnEmbedding:false,sizeUnit:'tokens',countTokens,
-        maxChunkSize:2,maxStructuralSize:2,maxPassageSize:24};
+        maxChunkSize:2,maxPassageSize:24};
     const doc=await chunk(text,options);
     const saved=JSON.parse(JSON.stringify(doc));
     assert.deepEqual(doc.chunks.map(c=>c.layout),[...Array(5).fill('blocks'),...Array(5).fill('semantic')]);
@@ -40,11 +40,11 @@ test('semantic search uses within-layout neighbors, bounded reading windows and 
         assert.ok(hits.every(h=>h.documentIndex===0 && h.chunk===d.chunks[h.chunkIndex]));
         assert.equal(at(2).score,0);
         assert.ok(Math.abs(at(7).score-.3/Math.hypot(.7,.3))<1e-12);
-        assert.equal(at(2).context.text,text);
-        assert.equal(at(7).context.text,text);
-        assert.equal(getChunkContext(d,7,{countTokens,neighbors:0}).text,'C.');
-        assert.equal(at(4).context.text,text);
-        assert.deepEqual(at(7).context,getChunkContext(d,7,{countTokens}));
+        assert.equal(at(2).passage.text,text);
+        assert.equal(at(7).passage.text,text);
+        assert.equal(getChunkPassage(d,7,{countTokens,neighbors:0}).text,'C.');
+        assert.equal(at(4).passage.text,text);
+        assert.deepEqual(at(7).passage,getChunkPassage(d,7,{countTokens}));
         const distinct=await index.search([1,0]);
         assert.ok(distinct.length<hits.length);
     }

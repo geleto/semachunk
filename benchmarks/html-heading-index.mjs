@@ -59,7 +59,7 @@ async function headingPassages(doc, countTokens) {
         }
         oversized++;
         const parts = await chunkDocument(section, {format:'text', strategy:'blocks', sizeUnit:'tokens',
-            maxChunkSize:limit, maxStructuralSize:limit, maxPassageSize:limit, countTokens, excludeNonLetterSentences:false});
+            maxChunkSize:limit, maxStructuralMergeSize:limit, maxPassageSize:limit, countTokens, excludeNonLetterSentences:false});
         for (const part of parts) {
             const spans = sourceSpans(part);
             const left = a+spans[0][0], right = a+spans.at(-1)[1];

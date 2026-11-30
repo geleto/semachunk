@@ -1,0 +1,444 @@
+diff --git a/config.js b/config.js
+--- a/config.js
++++ b/config.js
+@@ -8,7 +8,8 @@
+     MARKDOWN_MAX_CHUNK_SIZE: 1024,
+     JSON_MAX_CHUNK_SIZE: 1024,
+     MAX_CHUNK_TOKENS: Infinity,
+-    DOCUMENT_CHUNK_TOKENS: 256,
++    DOCUMENT_STRUCTURAL_CHARACTERS: 1024,
++    DOCUMENT_STRUCTURAL_TOKENS: 256,
+     DOCUMENT_PASSAGE_CHARACTERS: 2048,
+     DOCUMENT_PASSAGE_TOKENS: 512,
+     MAX_EMBEDDING_BATCH_SIZE: Infinity,
+diff --git a/src/document-index.js b/src/document-index.js
+--- a/src/document-index.js
++++ b/src/document-index.js
+@@ -149,8 +149,7 @@
+         const sectionKeys = new Map(sections.map(n=>[n.id,intern(n.text)]));
+         const docKey = includeDocuments && doc.nodes[0].text ? intern(doc.nodes[0].text) : undefined;
+         const fits = passageFits(doc,countTokens);
+-        // Full-node lookups use the reading budget. Older snapshots may retain a tighter bound.
+-        const fitsNode = passageFits(doc,countTokens,doc.maxStructuralMergeSize ?? doc.maxStructuralSize);
++        const fitsStructure = passageFits(doc,countTokens,doc.maxStructuralMergeSize ?? doc.maxStructuralSize);
+         function nodeEntry(node,key,oversized=false) {
+             const signature = JSON.stringify([source,node.type,spans[node.id] ?? sourceSpans(node)]);
+             const existing = occurrences.get(signature);
+@@ -163,8 +162,8 @@
+             occurrences.set(signature,entry);
+             nodeEntries.push(entry);
+         }
+-        for (const n of sections) nodeEntry(n,sectionKeys.get(n.id),!fitsNode(n.text));
+-        if (docKey !== undefined) nodeEntry(doc.nodes[0],docKey,!fitsNode(doc.nodes[0].text));
++        for (const n of sections) nodeEntry(n,sectionKeys.get(n.id),!fitsStructure(n.text));
++        if (docKey !== undefined) nodeEntry(doc.nodes[0],docKey,!fitsStructure(doc.nodes[0].text));
+         for (const chunk of doc.chunks) {
+             if (!chunk.sizeLimitExceeded && !chunk.tokenLimitExceeded && chunk.text && !fits(chunk.text)) {
+                 throw new RangeError('A core exceeds the passage budget. Rechunk the source before indexing it.');
+@@ -191,7 +190,7 @@
+                 const node = doc.nodes[id];
+                 if ((!details.has(node.type) && !sectionKeys.has(id)) || !node.text ||
+                     covers(spans[id],chunkSpans) || !fits(node.text)) continue;
+-                if (branchTypes.has(node.type) && !fitsNode(node.text)) continue;
++                if (branchTypes.has(node.type) && !fitsStructure(node.text)) continue;
+                 const heading = node.type === 'paragraph' ? node.headingPath?.at(-1)?.trim() : undefined;
+                 const childKey = intern(heading ? heading + '\n\n' + node.text : node.text);
+                 children.push({node,key:childKey,upper:sectionKeys.has(id) && !details.has(node.type)});
+diff --git a/src/document.js b/src/document.js
+--- a/src/document.js
++++ b/src/document.js
+@@ -10,7 +10,7 @@
+     const ceiling = doc.maxPassageSize ?? (tokenMode ? DEFAULT_CONFIG.DOCUMENT_PASSAGE_TOKENS : DEFAULT_CONFIG.DOCUMENT_PASSAGE_CHARACTERS);
+     if (!Number.isSafeInteger(ceiling) || ceiling < 1) throw new RangeError('maxPassageSize must be a positive safe integer.');
+     if (upperLimit !== undefined && (!Number.isSafeInteger(upperLimit) || upperLimit < 1)) {
+-        throw new RangeError('A stored legacy node limit must be a positive safe integer.');
++        throw new RangeError('A stored structural merge limit must be a positive safe integer.');
+     }
+     const maximum = Math.min(ceiling,upperLimit ?? ceiling);
+     if (!tokenMode) return text => text.length <= maximum;
+@@ -99,8 +99,8 @@
+     return sections;
+ }
+ 
+-export function finishDocument(sourceId, format, chunks, nodes, sections, sizeUnit, maxPassageSize, countTokens, strategy) {
+-    const document = {format, strategy, nodes, chunks, sizeUnit, maxPassageSize};
++export function finishDocument(sourceId, format, chunks, nodes, sections, sizeUnit, maxPassageSize, countTokens, maxStructuralMergeSize, strategy) {
++    const document = {format, strategy, nodes, chunks, sizeUnit, maxPassageSize, maxStructuralMergeSize};
+     if (sizeUnit === 'tokens') documentTokenizers.set(document,countTokens);
+     for (const section of sections) {
+         const view = clip(nodes[0],section.start,section.end);
+@@ -277,7 +277,6 @@
+     for (const id of chunk.nodeIds) {
+         if (doc.nodes[id].introducedBy !== undefined) introductions.add(doc.nodes[id].introducedBy);
+     }
+-    // New documents use the reading budget; retain tighter limits only for legacy snapshots.
+     const fitsIntro = passageFits(doc,countTokens,doc.maxStructuralMergeSize ?? doc.maxStructuralSize);
+     result.introductions = [...introductions].sort((a,b)=>a-b).map(id=>doc.nodes[id]).filter(node=>fitsIntro(node.text));
+     return result;
+diff --git a/src/hierarchy.js b/src/hierarchy.js
+--- a/src/hierarchy.js
++++ b/src/hierarchy.js
+@@ -20,13 +20,15 @@
+     return root.children;
+ }
+ 
+-// Structural merging and splitting share one chunk budget and are interleaved in this traversal.
+-// Keep fitting nodes whole; merge consecutive whole siblings; descend into oversized original nodes.
+-// A successful merge is emitted directly, never split again. Roots remain independent.
+-export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, children = node => node.children, splitLeaf }) {
+-    function within(start, end) {
+-        // Count the complete candidate, including separators and (through fits) its prefix.
+-        return end-start <= maxChunkSize && (!fits || fits(source.slice(start,end)));
++// Roots are independent. Inside a parent, only consecutive whole children can share a passage.
++// Skip omitted nodes and descend into blocked nodes, such as a section containing a hidden definition.
++// Each contiguous candidate has a constant-time UTF-16 length, including its separators.
++// The optional token predicate measures the exact rendered slice.
++export function hierarchicalBlocks(source, roots, { maxChunkSize, fits, fitsStructure, children = node => node.children, splitLeaf }) {
++    function within(start, end, structural) {
++        // Both predicates count the same rendered text and prefix. The branch limit is tighter.
++        const accepts = structural && fitsStructure ? fitsStructure : fits;
++        return end-start <= maxChunkSize && (!accepts || accepts(source.slice(start,end)));
+     }
+     const output = [], stack = [{ nodes: roots, index: 0 }];
+     let pending;
+@@ -44,10 +46,9 @@
+             continue;
+         }
+         const node = frame.nodes[frame.index++], parent = frame.parent;
+-        if (!node.skip && !node.blocked && within(node.start, node.end)) {
+-            // Structural merging: combine only whole children of the same immediate parent.
++        if (!node.skip && !node.blocked && within(node.start, node.end, node.structural)) {
+             if (pending && parent && pending.parent === parent && !parent.separateChildren && !node.breakBefore &&
+-                within(pending.first.start, node.end)) {
++                within(pending.first.start, node.end, parent.structural)) {
+                 pending.last = node;
+             } else {
+                 flush();
+@@ -57,9 +58,6 @@
+         }
+         flush();
+         if (node.skip) continue;
+-        // Structural splitting: follow the original hierarchy until a node fits, then split
+-        // a leaf only as needed by its renderer. Blocked nodes also descend to honor cuts/omissions.
+-        // Flushing first prevents fragments from different parents from being merged afterward.
+         const nested = children(node);
+         if (nested?.length) stack.push({ nodes: nested, parent: node, index: 0 });
+         else for (const part of splitLeaf(node)) output.push(part);
+diff --git a/src/index.js b/src/index.js
+--- a/src/index.js
++++ b/src/index.js
+@@ -15,7 +15,8 @@
+     }
+     const {
+         sourceId, format = 'text', strategy = 'blocks', sizeUnit = 'characters', embedBatch, countTokens,
+-        sectionRanges = [], maxChunkSize,
++        sectionRanges = [], maxChunkSize, maxStructuralMergeSize = sizeUnit === 'tokens' ?
++            DEFAULT_CONFIG.DOCUMENT_STRUCTURAL_TOKENS : DEFAULT_CONFIG.DOCUMENT_STRUCTURAL_CHARACTERS,
+         maxPassageSize = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_PASSAGE_TOKENS : DEFAULT_CONFIG.DOCUMENT_PASSAGE_CHARACTERS,
+         index = false, returnEmbedding = embedBatch != null, joinParagraphs = strategy === 'semantic', ...rest
+     } = options;
+@@ -24,16 +25,17 @@
+     if (rest.separator !== undefined && strategy === 'semantic') throw new TypeError("separator requires 'blocks' or 'pack'.");
+     if ('inputFormat' in rest || 'chunkingStrategy' in rest) throw new TypeError('Use format and strategy in chunk options.');
+     if ('maxChunkTokens' in rest) throw new TypeError('Use maxChunkSize and sizeUnit to size chunks.');
+-    if ('maxStructuralMergeSize' in rest || 'maxStructuralSize' in rest) {
+-        throw new TypeError('Use maxChunkSize for both structural merging and splitting; remove the separate structural size option.');
+-    }
++    if ('maxStructuralSize' in rest) throw new TypeError('Use maxStructuralMergeSize instead of maxStructuralSize.');
+     if (sizeUnit !== 'characters' && sizeUnit !== 'tokens') throw new TypeError("sizeUnit must be 'characters' or 'tokens'.");
+     if (sizeUnit === 'tokens' && typeof countTokens !== 'function') throw new TypeError('Token sizing requires countTokens.');
+     if (!Number.isSafeInteger(maxPassageSize) || maxPassageSize < 1) throw new RangeError('maxPassageSize must be a positive safe integer.');
++    if (maxStructuralMergeSize !== Infinity && (!Number.isSafeInteger(maxStructuralMergeSize) || maxStructuralMergeSize < 1)) {
++        throw new RangeError('maxStructuralMergeSize must be a positive safe integer or Infinity.');
++    }
+     if (sourceId !== undefined && typeof sourceId !== 'string') throw new TypeError('sourceId must be a string.');
+     if (typeof index !== 'boolean') throw new TypeError('index must be a boolean.');
+     if (joinParagraphs && strategy !== 'semantic') throw new TypeError('joinParagraphs requires semantic.');
+-    const blockTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_CHUNK_TOKENS : defaultCharacterTarget(format);
++    const blockTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_STRUCTURAL_TOKENS : defaultCharacterTarget(format);
+     const target = maxChunkSize ?? (strategy === 'semantic' ? maxPassageSize : blockTarget);
+     if (target !== Infinity && (!Number.isSafeInteger(target) || target < (sizeUnit === 'tokens' ? 1 : 0))) {
+         throw new RangeError('Invalid maxChunkSize.');
+@@ -44,13 +46,13 @@
+     let nodes;
+     const capture = {embed, characterCeiling:sizeUnit === 'characters' ? maxPassageSize : undefined,
+         tree(tree) {nodes = documentNodes(text,tree,format);}};
++    const structuralLimit = Math.min(maxStructuralMergeSize,maxPassageSize);
+     const chunks = [];
+     for (const layout of strategy === 'semantic' ? ['blocks','semantic'] : [strategy]) {
+-        // Each layout uses one chunk budget for structural merging and splitting.
+-        // The reading-passage ceiling also bounds its cores, including generated prefixes.
+         const limit = layout === 'blocks' && strategy === 'semantic' ? Math.min(blockTarget,target) : target;
+         const sizing = sizeUnit === 'tokens' ? {maxChunkSize:Infinity,maxChunkTokens:Math.min(limit,maxPassageSize),countTokens} :
+             {maxChunkSize:limit};
++        capture.structuralLimit = layout !== 'pack' && structuralLimit < Math.min(limit,maxPassageSize) ? structuralLimit : undefined;
+         const passages = await splitPassages(text,embedBatch,{...rest,...sizing,logging:rest.logging && !nodes,
+             inputFormat:format,chunkingStrategy:layout,joinParagraphs:layout === 'semantic' && joinParagraphs,returnEmbedding:false},capture);
+         for (const c of passages) {
+@@ -66,6 +68,6 @@
+         if (eligible.length) await embedPassages(eligible,embed);
+     }
+     const doc = finishDocument(sourceId,format,chunks,nodes ?? documentNodes(text,{roots:[],children:()=>[]},format),
+-        sections,sizeUnit,maxPassageSize,countTokens,strategy);
++        sections,sizeUnit,maxPassageSize,countTokens,structuralLimit,strategy);
+     return prepareDocument(doc,{index,embed,embedBatch,maxEmbeddingBatchSize:rest.maxEmbeddingBatchSize});
+ }
+diff --git a/src/json-records.js b/src/json-records.js
+--- a/src/json-records.js
++++ b/src/json-records.js
+@@ -1,7 +1,7 @@
+ import { packedRanges } from './packing.js';
+ import { sentenceEnds, sentenceLocale } from './sentences.js';
+ import { splitSpans } from './token-limit.js';
+-import { mergeAndSplitStructure } from './hierarchy.js';
++import { hierarchicalBlocks } from './hierarchy.js';
+ 
+ // On valid JSON a backslash always starts an escape. Match surrogate pairs first.
+ const escape = /(?:\\u[dD][89abAB][\da-fA-F]{2}|[\uD800-\uDBFF])(?:\\u[dD][c-fC-F][\da-fA-F]{2}|[\uDC00-\uDFFF])|\\(?:u[\da-fA-F]{4}|.)/g;
+@@ -49,7 +49,7 @@
+         ([a, b]) => [a ? edges[a] : memberStart, edges[b + 1]]);
+ }
+ 
+-export function chunkJsonRecords(source, maxChunkSize, fits, locale, { parseTree, printParseErrorCode }, capture) {
++export function chunkJsonRecords(source, maxChunkSize, fits, locale, { parseTree, printParseErrorCode }, capture, fitsStructure) {
+     locale = sentenceLocale(locale);
+     const bom = source.charCodeAt(0) === 0xfeff ? 1 : 0;
+     const errors = [];
+@@ -72,7 +72,7 @@
+ 
+     const within = fits && ((a, b) => fits(source.slice(a, b)));
+     function value(node, start, pointer) {
+-        return { node, start, end: bom + node.offset + node.length, pointer };
++        return { node, start, end: bom + node.offset + node.length, pointer, structural:node.type==='array' || node.type==='object' };
+     }
+     const tree = value(root, bom + root.offset, '');
+     if (root.type === 'array' && root.children.length) tree.blocked = tree.separateChildren = true;
+@@ -82,8 +82,8 @@
+             return value(property ? child.children[1] : child, bom + child.offset, parent.pointer + '/' + key);
+         });
+     capture?.tree?.({roots:[tree],children});
+-    const units = mergeAndSplitStructure(source, [tree], {
+-        maxChunkSize, fits, children,
++    const units = hierarchicalBlocks(source, [tree], {
++        maxChunkSize, fits, fitsStructure, children,
+         splitLeaf: ({ node, start, pointer }) => {
+             const spans = jsonValueSpans(source, node, start, bom, maxChunkSize, locale);
+             return splitJsonSpans(source, spans, within).map(([start, end]) => ({ start, end, pointer }));
+diff --git a/src/passages.js b/src/passages.js
+--- a/src/passages.js
++++ b/src/passages.js
+@@ -78,10 +78,12 @@
+ 	const prefix = chunkPrefix?.trim() ? chunkPrefix + ': ' : '';
+ 	const fits = capture?.characterCeiling === undefined ? tokenBudget(maxChunkTokens,countTokens,prefix) :
+ 		tokenBudget(capture.characterCeiling,text=>text.length,prefix);
++	const fitsStructure = capture?.structuralLimit === undefined ? undefined :
++		tokenBudget(capture.structuralLimit,capture.characterCeiling === undefined ? countTokens : text=>text.length,prefix);
+ 	const fitsOverlap = chunkOverlap > 0 && (maxChunkTokens === Infinity
+ 		? text => text.length <= chunkOverlap : tokenBudget(chunkOverlap, countTokens, ''));
+ 	const parsing = {
+-		strategy, fits, locale, excludeNonLetterSentences, maxChunkSize,
++		strategy, fits, fitsStructure, locale, excludeNonLetterSentences, maxChunkSize,
+ 		joinParagraphs:options?.joinParagraphs, combineChunksSimilarityThreshold,
+ 		calibrate: mergeThresholdMode === 'document' && options?.combineChunksSimilarityThreshold === undefined
+ 	};
+@@ -103,7 +105,7 @@
+ 				throw error;
+ 			})
+ 		]);
+-		output = chunkJsonRecords(text, maxChunkSize, fits, locale, parser, capture);
++		output = chunkJsonRecords(text, maxChunkSize, fits, locale, parser, capture, fitsStructure);
+ 	} else if (inputFormat === 'markdown' || inputFormat === 'html') {
+ 		const { chunkStructured } = await import('./structured-chunks.js');
+ 		const parse = inputFormat === 'html' ? (await import('./html.js')).parseHtml :
+diff --git a/src/semantic.js b/src/semantic.js
+--- a/src/semantic.js
++++ b/src/semantic.js
+@@ -1,14 +1,14 @@
+-import { mergeAndSplitStructure } from './hierarchy.js';
++import { hierarchicalBlocks } from './hierarchy.js';
+ import { directionCosine, documentMergeThreshold, SimilarityStatistics, vectorDirection } from './similarity.js';
+ 
+-// The optional semantic seam pass uses the same chunk budget as structural merging/splitting.
+-function mergeParagraphSeams(source, units, seams, {maxChunkSize,fits}) {
++function rejoinParagraphs(source, units, seams, {maxChunkSize,fits,fitsStructure}) {
+     const out = [];
++    const accepts = fitsStructure ?? fits;
+     for (const unit of units) {
+         const prev = out.at(-1);
+         const end = seams.get(unit.start);
+         if (end !== undefined && prev && !prev.parts && !unit.parts && prev.end === end &&
+-            unit.end-prev.start <= maxChunkSize && (!fits || fits(source.slice(prev.start,unit.end)))) {
++            unit.end-prev.start <= maxChunkSize && (!accepts || accepts(source.slice(prev.start,unit.end)))) {
+             // Copy the left occurrence so the original hierarchy stays addressable.
+             out[out.length-1] = {...prev,end:unit.end};
+         } else out.push(unit);
+@@ -21,10 +21,10 @@
+ 
+     // The document is the common parent of top-level paragraphs and sections.
+     const root = roots.length === 1 ? roots[0] : {
+-        start: roots[0].start, end: roots.at(-1).end, children: roots, headingPath: [], sectionId: null,
++        start: roots[0].start, end: roots.at(-1).end, children: roots, structural:true, headingPath: [], sectionId: null,
+         blocked: roots.some(child => child.skip || child.blocked)
+     };
+-    if (options.strategy !== 'semantic') return mergeAndSplitStructure(source, [root], options);
++    if (options.strategy !== 'semantic') return hierarchicalBlocks(source, [root], options);
+     const { children, maxChunkSize, fits } = options;
+     const parents = [], stack = [root], edges = [], inputs = new Map();
+     const seams = options.joinParagraphs && new Map();
+@@ -71,11 +71,11 @@
+     }
+ 
+     // Propagate every cut to its ancestors before accepting even a fitting section.
+-    // Structural merging/splitting then uses the chunk budget on either side of each cut.
++    // The ordinary hierarchy traversal then packs whole siblings on either side.
+     for (let i = parents.length - 1; i >= 0; i--) {
+         const parent = parents[i];
+         if (parent.children.some(child => child.breakBefore || child.blocked || child.skip)) parent.blocked = true;
+     }
+-    const units = mergeAndSplitStructure(source, [root], options);
+-    return seams ? mergeParagraphSeams(source,units,seams,options) : units;
++    const units = hierarchicalBlocks(source, [root], options);
++    return seams ? rejoinParagraphs(source,units,seams,options) : units;
+ }
+diff --git a/src/sentences.js b/src/sentences.js
+--- a/src/sentences.js
++++ b/src/sentences.js
+@@ -102,6 +102,7 @@
+             paragraph.blocked = paragraph.children.some(child => child.skip || child.blocked);
+         }
+         if (block.depth) {
++            block.structural = true;
+             block.kind = 'section';
+             block.children = [paragraph];
+             block.omitWhenEmpty = true;
+diff --git a/src/structured-units.js b/src/structured-units.js
+--- a/src/structured-units.js
++++ b/src/structured-units.js
+@@ -46,7 +46,7 @@
+     return { text: structuredText(source, unit), sectionId: unit.sectionId, headingPath: [...unit.headingPath], sourceRanges };
+ }
+ 
+-export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, excludeNonLetterSentences }, root, hierarchical, bom = 0) {
++export function readStructuredUnits(source, { maxChunkSize = 500, fits, fitsStructure, locale, excludeNonLetterSentences }, root, hierarchical, bom = 0) {
+     locale = sentenceLocale(locale);
+     const offset = p => bom + p.offset;
+     const lineStart = node => offset(node.position.start) + 1 - node.position.start.column;
+@@ -250,13 +250,14 @@
+     let headingPath = [], sectionId = null, pending = [];
+     function attachHeadings(unit, leading) {
+         let first = unit.start, adjacent = unit.start;
++        const accepts = fitsStructure ?? fits;
+         for (let i = leading.length - 1; i >= 0; i--) {
+             const h = leading[i];
+             if ((!hierarchical && h.run !== run) || /\S/u.test(source.slice(h.end, adjacent))) break;
+             adjacent = h.start;
+             const body = () => source.slice(h.start, unit.start) + structuredText(source, unit);
+             if (hierarchical && (unit.parts ? body().length : unit.end - h.start) > maxChunkSize) break;
+-            if (!fits || fits(body())) first = h.start;
++            if (!accepts || accepts(body())) first = h.start;
+         }
+         if (first < unit.start) {
+             unit.parts?.unshift([first, unit.start]);
+@@ -284,14 +285,14 @@
+             headingPath = headings.map(h => h.text);
+             heading.path = headingPath;
+             sectionId = offset(node.position.start);
+-            if (hierarchical) outline.push({ start, end, headingEnd: end, depth: node.depth, scopeEnd, kind: 'section', sectionId, headingPath,
++            if (hierarchical) outline.push({ start, end, headingEnd: end, depth: node.depth, scopeEnd, kind: 'section', structural:true, sectionId, headingPath,
+                 leading: pending.slice(), children: [], omitWhenEmpty: true });
+             pending.push(heading);
+             continue;
+         }
+         if (hierarchical) {
+             const skip = barriers.has(node.type) || omitted(node);
+-            outline.push({ node, start, end, sectionId, headingPath, kind: node.type, leading: pending,
++            outline.push({ node, start, end, sectionId, headingPath, kind: node.type, structural:containers.has(node.type), leading: pending,
+                 skip, blocked: skip || inspect(node) });
+             pending = [];
+         } else {
+@@ -311,7 +312,7 @@
+         if (containers.has(node.type)) {
+             return node.children.map((child, i, all) => ({
+                 node: child, start: i ? lineStart(child) : start, end: child.contentEnd ?? (i + 1 < all.length ? lineStart(all[i + 1]) : end),
+-                headingPath, sectionId, leading: i ? undefined : entry.leading, kind: child.type,
++                headingPath, sectionId, leading: i ? undefined : entry.leading, kind: child.type, structural:containers.has(child.type),
+                 skip: barriers.has(child.type) || omitted(child), blocked: descend.has(child)
+             }));
+         }
+@@ -335,7 +336,33 @@
+         }
+     }
+     const render = unit => structuredResult(source, attachHeadings(unit, (unit.firstChild ?? unit).leading ?? []));
+-    const renderUnits = units => units.map(render);
++    function renderUnits(units) {
++        if (!fitsStructure) return units.map(render);
++        const result = [];
++        let previousEnd = 0;
++        for (const unit of units) {
++            const leading = (unit.firstChild ?? unit).leading ?? [];
++            const passage = render(unit);
++            // A title detached by the smaller structural limit remains a citable passage.
++            let nextStart = unit.start;
++            const detached = [];
++            for (let i=leading.length-1; i>=0; i--) {
++                const h = leading[i];
++                if (h.start>=unit.start) continue;
++                if (h.start<previousEnd || /\S/u.test(source.slice(h.end,nextStart))) break;
++                detached.push(h);
++                nextStart = h.start;
++            }
++            for (const h of detached.reverse()) {
++                for (const part of leaf(h.start,h.end,'heading')) {
++                    result.push(structuredResult(source,{...part,headingPath:h.path,sectionId:h.start}));
++                }
++            }
++            result.push(passage);
++            previousEnd = unit.end;
++        }
++        return result;
++    }
+     function standaloneHeadings() {
+         return outline.filter(n => n.depth).flatMap(h => leaf(h.start,h.headingEnd,'heading')
+             .map(u => structuredResult(source,{...u,headingPath:h.headingPath,sectionId:h.sectionId})));
+diff --git a/benchmarks/tree-policy.mjs b/benchmarks/tree-policy.mjs
+--- a/benchmarks/tree-policy.mjs
++++ b/benchmarks/tree-policy.mjs
+@@ -1,7 +1,7 @@
+ import { loadMarkdownParser } from '../src/markdown-units.js';
+ import { parseTextTree } from '../src/sentences.js';
+ import { chunkHierarchy } from '../src/semantic.js';
+-import { mergeAndSplitStructure } from '../src/hierarchy.js';
++import { hierarchicalBlocks } from '../src/hierarchy.js';
+ 
+ // Experiments use the production parser, rendered citations, size guards and hierarchy packer.
+ export async function treeLayout(raw, format, budget, method, embed, visit, separateSections = false) {
+@@ -43,7 +43,7 @@
+         return nested;
+     }
+     // A constant direction accepts every scoreable pair. Token guards and the shared root are intact.
+-    const units = method === 'independent-roots' ? mergeAndSplitStructure(source,roots,{...budget,children,splitLeaf:tree.splitLeaf})
++    const units = method === 'independent-roots' ? hierarchicalBlocks(source,roots,{...budget,children,splitLeaf:tree.splitLeaf})
+         : await chunkHierarchy(source,roots,{ ...budget, children, splitLeaf:tree.splitLeaf,
+         strategy:method === 'blocks' ? 'blocks' : 'semantic', calibrate:false,
+         combineChunksSimilarityThreshold:method === 'paragraph' ? .15 : method.startsWith('paragraph/') ? Number(method.split('/')[1])
+diff --git a/benchmarks/matched-count.mjs b/benchmarks/matched-count.mjs
+--- a/benchmarks/matched-count.mjs
++++ b/benchmarks/matched-count.mjs
+@@ -2,7 +2,7 @@
+ import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
+ import { join } from 'node:path';
+ import { pathToFileURL } from 'node:url';
+-import { mergeAndSplitStructure } from '../src/hierarchy.js';
++import { hierarchicalBlocks } from '../src/hierarchy.js';
+ import { directionCosine, vectorDirection } from '../src/similarity.js';
+ import { tokenBudget } from '../src/token-limit.js';
+ import { here, sha256 } from './corpora.mjs';
+@@ -93,7 +93,7 @@
+             const p=parents[i];
+             p.node.blocked=p.blocked || p.children.some(c=>c.breakBefore || c.blocked || c.skip);
+         }
+-        return mergeAndSplitStructure(tree.source,[parents[0].node],{...budget,splitLeaf:tree.splitLeaf});
++        return hierarchicalBlocks(tree.source,[parents[0].node],{...budget,splitLeaf:tree.splitLeaf});
+     }
+     function match(target, seed) {
+         if (!edges.length) return {cutoff:-1,rows:tree.rows};

@@ -46,7 +46,7 @@ export function structuredResult(source, unit) {
     return { text: structuredText(source, unit), sectionId: unit.sectionId, headingPath: [...unit.headingPath], sourceRanges };
 }
 
-export function readStructuredUnits(source, { maxChunkSize = 500, fits, fitsStructure, locale, excludeNonLetterSentences }, root, hierarchical, bom = 0) {
+export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, excludeNonLetterSentences }, root, hierarchical, bom = 0) {
     locale = sentenceLocale(locale);
     const offset = p => bom + p.offset;
     const lineStart = node => offset(node.position.start) + 1 - node.position.start.column;
@@ -250,14 +250,13 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, fitsStru
     let headingPath = [], sectionId = null, pending = [];
     function attachHeadings(unit, leading) {
         let first = unit.start, adjacent = unit.start;
-        const accepts = fitsStructure ?? fits;
         for (let i = leading.length - 1; i >= 0; i--) {
             const h = leading[i];
             if ((!hierarchical && h.run !== run) || /\S/u.test(source.slice(h.end, adjacent))) break;
             adjacent = h.start;
             const body = () => source.slice(h.start, unit.start) + structuredText(source, unit);
             if (hierarchical && (unit.parts ? body().length : unit.end - h.start) > maxChunkSize) break;
-            if (!accepts || accepts(body())) first = h.start;
+            if (!fits || fits(body())) first = h.start;
         }
         if (first < unit.start) {
             unit.parts?.unshift([first, unit.start]);
@@ -285,14 +284,14 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, fitsStru
             headingPath = headings.map(h => h.text);
             heading.path = headingPath;
             sectionId = offset(node.position.start);
-            if (hierarchical) outline.push({ start, end, headingEnd: end, depth: node.depth, scopeEnd, kind: 'section', structural:true, sectionId, headingPath,
+            if (hierarchical) outline.push({ start, end, headingEnd: end, depth: node.depth, scopeEnd, kind: 'section', sectionId, headingPath,
                 leading: pending.slice(), children: [], omitWhenEmpty: true });
             pending.push(heading);
             continue;
         }
         if (hierarchical) {
             const skip = barriers.has(node.type) || omitted(node);
-            outline.push({ node, start, end, sectionId, headingPath, kind: node.type, structural:containers.has(node.type), leading: pending,
+            outline.push({ node, start, end, sectionId, headingPath, kind: node.type, leading: pending,
                 skip, blocked: skip || inspect(node) });
             pending = [];
         } else {
@@ -312,7 +311,7 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, fitsStru
         if (containers.has(node.type)) {
             return node.children.map((child, i, all) => ({
                 node: child, start: i ? lineStart(child) : start, end: child.contentEnd ?? (i + 1 < all.length ? lineStart(all[i + 1]) : end),
-                headingPath, sectionId, leading: i ? undefined : entry.leading, kind: child.type, structural:containers.has(child.type),
+                headingPath, sectionId, leading: i ? undefined : entry.leading, kind: child.type,
                 skip: barriers.has(child.type) || omitted(child), blocked: descend.has(child)
             }));
         }
@@ -336,33 +335,7 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, fitsStru
         }
     }
     const render = unit => structuredResult(source, attachHeadings(unit, (unit.firstChild ?? unit).leading ?? []));
-    function renderUnits(units) {
-        if (!fitsStructure) return units.map(render);
-        const result = [];
-        let previousEnd = 0;
-        for (const unit of units) {
-            const leading = (unit.firstChild ?? unit).leading ?? [];
-            const passage = render(unit);
-            // A title detached by the smaller structural limit remains a citable passage.
-            let nextStart = unit.start;
-            const detached = [];
-            for (let i=leading.length-1; i>=0; i--) {
-                const h = leading[i];
-                if (h.start>=unit.start) continue;
-                if (h.start<previousEnd || /\S/u.test(source.slice(h.end,nextStart))) break;
-                detached.push(h);
-                nextStart = h.start;
-            }
-            for (const h of detached.reverse()) {
-                for (const part of leaf(h.start,h.end,'heading')) {
-                    result.push(structuredResult(source,{...part,headingPath:h.path,sectionId:h.start}));
-                }
-            }
-            result.push(passage);
-            previousEnd = unit.end;
-        }
-        return result;
-    }
+    const renderUnits = units => units.map(render);
     function standaloneHeadings() {
         return outline.filter(n => n.depth).flatMap(h => leaf(h.start,h.headingEnd,'heading')
             .map(u => structuredResult(source,{...u,headingPath:h.headingPath,sectionId:h.sectionId})));

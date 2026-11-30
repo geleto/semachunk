@@ -8,6 +8,36 @@ For semantic chunking, prioritize how often the first five passages **together**
 
 The standalone `blocks` study compares section scoring, adjacent-chunk vectors and reading windows on the same 256-token structural chunks. It also measures the selected reader inside the combined `semantic` index. [Results and reproduction](results/2026-11-28-blocks-retrieval.md)
 
+The [structural merge budget comparison](results/2026-11-29-structural-merge-budget.md) tests the same traversal with `maxStructuralMergeSize: 256` and with `Infinity`, at matched chunk budgets. It runs both `rerank: false` and the default retrieval behavior at the time. The [protocol](structural-merge-budget-protocol.json) fixes the configurations, evidence metrics and development selection rule. It reuses the frozen question vectors and corpora under `.cache/passage-reranking/corpus`, plus earlier embedding caches. Python requires NumPy; this workspace already has it in `.cache/semantic-python/Scripts/python.exe`.
+
+The separate structural budget was removed on November 30. These studies and earlier scripts that set `maxStructuralMergeSize` retain their historical settings. Before replaying them, prepare a **separate checkout** of this revision and restore the measured runtime with the [replay patch](baselines/2026-11-30-separate-merge-budget.patch):
+
+```sh
+git -c core.autocrlf=false apply --ignore-space-change benchmarks/baselines/2026-11-30-separate-merge-budget.patch
+```
+
+The merge-budget/sizes runner verifies the frozen source fingerprint before loading corpus data or requesting embeddings, allowing only checkout line-ending differences. Published reports, protocols and checkpoint identifiers remain unchanged; current chunk construction uses `maxChunkSize` for both structural merging and splitting.
+
+```sh
+node benchmarks/structural-merge-budget.mjs development
+python benchmarks/structural-merge-budget.py select
+node benchmarks/structural-merge-budget.mjs confirmation fresh holdout replication
+python benchmarks/structural-merge-budget.py report
+```
+
+The runner defaults to zero new embedding tokens and checkpoints each complete configuration. If rebuilding missing vectors is intended, pass `--new-tokens=N` to set an explicit per-process ceiling. `--smoke` checks the first source; `--config=blocks512-single` runs one configuration. Generated passages, source citations, geometry and query results are kept under `.cache/structural-merge-budget`.
+
+The [merge-size sweep](results/2026-11-30-structural-merge-sizes.md) varies only `maxStructuralMergeSize` across 128, 192, 256, 320, 384, 448 and 512 tokens while holding the chunk and passage budgets at 512. It reuses the preceding study's 256 and unrestricted endpoints after checking their configuration and implementation fingerprints. The [sweep protocol](structural-merge-sizes-protocol.json) selects two new limits per strategy on development before validation; the full development curve and the frozen finalists are reported separately.
+
+```sh
+node benchmarks/structural-merge-budget.mjs --study=sizes development
+python benchmarks/structural-merge-sizes.py select
+node benchmarks/structural-merge-budget.mjs --study=sizes confirmation fresh holdout replication --selected
+python benchmarks/structural-merge-sizes.py report
+```
+
+Use `--strategy=blocks` or `--strategy=semantic` to run one family. The sweep checkpoints results under `.cache/structural-merge-sizes`; its `executions` directory records provider usage, including bounded runs that stop early. The protocol was frozen on November 29; the follow-up report is dated November 30.
+
 ### Replaying results for the retired flat strategy
 
 Historical studies label the flat priority merger `semantic` and the hierarchical splitter `semantic-blocks`. The measured results and cached scores keep those names. To regenerate flat-strategy indexes or run the historical comparisons, prepare a **separate checkout** of this revision. In that checkout, the following commands restore the flat implementation from Git and its integration with the citable document API. [Replay patch](baselines/2026-11-27-flat-semantic.patch)

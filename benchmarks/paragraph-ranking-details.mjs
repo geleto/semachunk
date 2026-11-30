@@ -23,7 +23,7 @@ for(const file of ['selection.json','compact-selection.json']) {
 }
 function options(label) {
     const [,type,target,upper,t,join]=/^([BT])(\d+)u(\d+)(?:t([.\d]+|cal)([js]))?$/.exec(label);
-    return {maxChunkSize:+target,maxStructuralSize:+upper,maxPassageSize:512,strategy:type==='B'?'blocks':'semantic-blocks',
+    return {maxChunkSize:+target,maxStructuralMergeSize:+upper,maxPassageSize:512,strategy:type==='B'?'blocks':'semantic-blocks',
         ...(type==='T'?{joinParagraphs:join==='j',similarityThreshold:t==='cal' ? .15 : +t,mergeThresholdMode:t==='cal'?'document':'fixed'}:{})};
 }
 const suffix='-'+sha256(JSON.stringify([...families])).slice(0,10);

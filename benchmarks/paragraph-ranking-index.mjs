@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {mkdir,readFile,rename,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {gzipSync,gunzipSync} from 'node:zlib';
-import {getChunkContext} from '../src/index.js';
+import {getChunkPassage} from '../src/index.js';
 import {studyLayout as chunkDocument} from './study-layouts.mjs';
 import {covers,sourceSpans} from '../src/citations.js';
 import {cache,sha256} from './corpora.mjs';
@@ -15,10 +15,10 @@ const protocol=await readJSON(new URL('./paragraph-ranking-protocol.json',import
 const registry={...await readJSON(join(old,'data/manifest.json')),...await readJSON(join(root,'holdout-data/manifest.json'))};
 const outlines=await readJSON(join(cache,'scope-weights/source-headings.json'));
 const layouts={};
-for(const [core,upper] of protocol.blocks) layouts[`B${core}u${upper}`]={strategy:'blocks',maxChunkSize:core,maxStructuralSize:upper};
+for(const [core,upper] of protocol.blocks) layouts[`B${core}u${upper}`]={strategy:'blocks',maxChunkSize:core,maxStructuralMergeSize:upper};
 function tree(core,upper,cutoff,joinParagraphs) {
     const label=`T${core}u${upper}t${cutoff}${joinParagraphs?'j':'s'}`;
-    layouts[label]={strategy:'semantic-blocks',maxChunkSize:core,maxStructuralSize:upper,joinParagraphs,
+    layouts[label]={strategy:'semantic-blocks',maxChunkSize:core,maxStructuralMergeSize:upper,joinParagraphs,
         ...(cutoff==='cal'?{mergeThresholdMode:'document',similarityThreshold:.15}:{similarityThreshold:cutoff})};
 }
 for(const cutoff of protocol.semanticCutoffs) tree(512,256,cutoff,true);
@@ -118,7 +118,7 @@ async function build(key,i,doc,bank) {
             const section=sections.find(n=>covers(spans[n.id],geometry)&&!covers(geometry,spans[n.id])&&!covers(spans[n.id],spans[0]));
             return {v:id(c.text),pa:proper,same:byNode.get(same)??-1,
                 parent:parent!==undefined&&paragraphs[parent].tokens<=512?parent:-1,
-                section:section?id(section.text):-1,bare:viewId(c),win:viewId(getChunkContext(d,j))};
+                section:section?id(section.text):-1,bare:viewId(c),win:viewId(getChunkPassage(d,j))};
         });
     }
     const qs=doc.questions.filter(q=>q.kind!=='section').map(q=>({...q,v:id(q.text)}));

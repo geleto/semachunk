@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { hierarchicalBlocks } from '../src/hierarchy.js';
+import { mergeAndSplitStructure } from '../src/hierarchy.js';
 import { directionCosine, vectorDirection } from '../src/similarity.js';
 import { tokenBudget } from '../src/token-limit.js';
 import { here, sha256 } from './corpora.mjs';
@@ -93,7 +93,7 @@ export async function scoredTree(doc, encoder, limit=Infinity, separateSections=
             const p=parents[i];
             p.node.blocked=p.blocked || p.children.some(c=>c.breakBefore || c.blocked || c.skip);
         }
-        return hierarchicalBlocks(tree.source,[parents[0].node],{...budget,splitLeaf:tree.splitLeaf});
+        return mergeAndSplitStructure(tree.source,[parents[0].node],{...budget,splitLeaf:tree.splitLeaf});
     }
     function match(target, seed) {
         if (!edges.length) return {cutoff:-1,rows:tree.rows};

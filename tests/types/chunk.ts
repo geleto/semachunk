@@ -1,4 +1,4 @@
-import {chunk, search, createDocumentIndex, getChunkContext, type ChunkedDocument, type ChunkOptions,
+import {chunk, search, createDocumentIndex, getChunkPassage, type ChunkedDocument, type ChunkOptions,
     type ChunkingStrategy, type EmbedBatchCallback, type DocumentSnapshot, type DocumentChunk} from '../../src/index.js';
 
 type Equal<A,B> = (<T>()=>T extends A?1:2) extends (<T>()=>T extends B?1:2) ? true : false;
@@ -9,7 +9,7 @@ const md = await chunk('# One\n\nTwo.',{format:'markdown',strategy:'semantic',em
 const explicit = await chunk<Float32Array>('# One',{format:'markdown',embedBatch:embed});
 const json = await chunk('[1]',{format:'json',sizeUnit:'tokens',countTokens:s=>s.length});
 const html = await chunk('<p>Text</p>',{format:'html'});
-const typed:ChunkOptions = {sectionRanges:[{start:0,end:4}],strategy:'blocks',separator:undefined};
+const typed:ChunkOptions = {sectionRanges:[{start:0,end:4}],strategy:'blocks',separator:undefined,maxChunkSize:256};
 const dynamic = await chunk('One.',typed);
 type Inference = [
     Assert<Equal<typeof plain,ChunkedDocument<number[],'text'>>>,
@@ -22,7 +22,7 @@ type Inference = [
 const section:number|null = md.chunks[0].sectionId;
 const pointer:string = json.chunks[0].jsonPointer;
 const layout:ChunkingStrategy = md.chunks[0].layout;
-const end:number = getChunkContext(md,0).citations[0].outputEnd;
+const end:number = getChunkPassage(md,0).citations[0].outputEnd;
 const index = await createDocumentIndex([md],embed,{sentenceGrouping:{maxSentences:3,minSimilarity:.25}});
 const vector:Float32Array|undefined = (await index.search('one'))[0].chunk.embedding;
 const members:number[] = (await index.searchNodes('one',{types:['sentenceGroup']}))[0].node.nodeIds;
@@ -54,6 +54,10 @@ void chunk('One.',{index:true});
 void search(prepared.chunks,[1]);
 // @ts-expect-error Token sizing requires its tokenizer.
 void chunk('One.',{sizeUnit:'tokens'});
+// @ts-expect-error Structural merging and splitting share maxChunkSize.
+void chunk('One.',{maxStructuralMergeSize:256});
+// @ts-expect-error The earlier structural option is also retired.
+void chunk('One.',{maxStructuralSize:256});
 // @ts-expect-error Semantic boundary selection requires an embedding provider.
 void chunk('One.',{strategy:'semantic'});
 // @ts-expect-error The individual semantic layout is not a public strategy.

@@ -1,14 +1,14 @@
-import { hierarchicalBlocks } from './hierarchy.js';
+import { mergeAndSplitStructure } from './hierarchy.js';
 import { directionCosine, documentMergeThreshold, SimilarityStatistics, vectorDirection } from './similarity.js';
 
-function rejoinParagraphs(source, units, seams, {maxChunkSize,fits,fitsStructure}) {
+// The optional semantic seam pass uses the same chunk budget as structural merging/splitting.
+function mergeParagraphSeams(source, units, seams, {maxChunkSize,fits}) {
     const out = [];
-    const accepts = fitsStructure ?? fits;
     for (const unit of units) {
         const prev = out.at(-1);
         const end = seams.get(unit.start);
         if (end !== undefined && prev && !prev.parts && !unit.parts && prev.end === end &&
-            unit.end-prev.start <= maxChunkSize && (!accepts || accepts(source.slice(prev.start,unit.end)))) {
+            unit.end-prev.start <= maxChunkSize && (!fits || fits(source.slice(prev.start,unit.end)))) {
             // Copy the left occurrence so the original hierarchy stays addressable.
             out[out.length-1] = {...prev,end:unit.end};
         } else out.push(unit);
@@ -21,10 +21,10 @@ export async function chunkHierarchy(source, roots, options, embed) {
 
     // The document is the common parent of top-level paragraphs and sections.
     const root = roots.length === 1 ? roots[0] : {
-        start: roots[0].start, end: roots.at(-1).end, children: roots, structural:true, headingPath: [], sectionId: null,
+        start: roots[0].start, end: roots.at(-1).end, children: roots, headingPath: [], sectionId: null,
         blocked: roots.some(child => child.skip || child.blocked)
     };
-    if (options.strategy !== 'semantic') return hierarchicalBlocks(source, [root], options);
+    if (options.strategy !== 'semantic') return mergeAndSplitStructure(source, [root], options);
     const { children, maxChunkSize, fits } = options;
     const parents = [], stack = [root], edges = [], inputs = new Map();
     const seams = options.joinParagraphs && new Map();
@@ -71,11 +71,11 @@ export async function chunkHierarchy(source, roots, options, embed) {
     }
 
     // Propagate every cut to its ancestors before accepting even a fitting section.
-    // The ordinary hierarchy traversal then packs whole siblings on either side.
+    // Structural merging/splitting then uses the chunk budget on either side of each cut.
     for (let i = parents.length - 1; i >= 0; i--) {
         const parent = parents[i];
         if (parent.children.some(child => child.breakBefore || child.blocked || child.skip)) parent.blocked = true;
     }
-    const units = hierarchicalBlocks(source, [root], options);
-    return seams ? rejoinParagraphs(source,units,seams,options) : units;
+    const units = mergeAndSplitStructure(source, [root], options);
+    return seams ? mergeParagraphSeams(source,units,seams,options) : units;
 }

@@ -41,7 +41,7 @@ async function search(rowsToSearch,queries,pool) {
             for(const q of queries) {
                 const text=rows.get(q.doc).questions.get(q.id);
                 const hits=await index.search(text,{sectionWeight:weight || undefined,rerank:false});
-                const actual=hits.map(h=>[h.sourceId,sourceSpans(h.context),tokenizer.countTokens(h.context.text)]);
+                const actual=hits.map(h=>[h.sourceId,sourceSpans(h.passage),tokenizer.countTokens(h.passage.text)]);
                 const target=q.hits[label].map(([source,v])=>{
                     const view=rows.get(source).ix.views[v];
                     return [source,view.raw,view.tokens];
@@ -84,8 +84,8 @@ try {
                     rows.set(doc.id,row);shard.push(row);
                     continue;
                 }
-                const core=await chunkDocument(doc.raw,{...opts,maxChunkSize:256,maxPassageSize:2048,maxStructuralSize:Infinity});
-                const sem=await chunkDocument(doc.raw,{...opts,maxChunkSize:2048,maxPassageSize:2048,maxStructuralSize:Infinity,
+                const core=await chunkDocument(doc.raw,{...opts,maxChunkSize:256,maxPassageSize:2048,maxStructuralMergeSize:Infinity});
+                const sem=await chunkDocument(doc.raw,{...opts,maxChunkSize:2048,maxPassageSize:2048,maxStructuralMergeSize:Infinity,
                     strategy:'semantic-blocks',joinParagraphs:true,similarityThreshold:.25,embedBatch:embed});
                 // Similarity grouping can require temporary vectors absent from the serving index.
                 const sentences=[...new Set([...core.nodes,...sem.nodes].filter(n=>n.type==='sentence').map(n=>n.text))];

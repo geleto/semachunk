@@ -102,7 +102,6 @@ function textHierarchy(blocks, locale, filter) {
             paragraph.blocked = paragraph.children.some(child => child.skip || child.blocked);
         }
         if (block.depth) {
-            block.structural = true;
             block.kind = 'section';
             block.children = [paragraph];
             block.omitWhenEmpty = true;

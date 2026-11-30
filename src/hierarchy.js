@@ -20,15 +20,13 @@ export function sectionTree(blocks) {
     return root.children;
 }
 
-// Roots are independent. Inside a parent, only consecutive whole children can share a passage.
-// Skip omitted nodes and descend into blocked nodes, such as a section containing a hidden definition.
-// Each contiguous candidate has a constant-time UTF-16 length, including its separators.
-// The optional token predicate measures the exact rendered slice.
-export function hierarchicalBlocks(source, roots, { maxChunkSize, fits, fitsStructure, children = node => node.children, splitLeaf }) {
-    function within(start, end, structural) {
-        // Both predicates count the same rendered text and prefix. The branch limit is tighter.
-        const accepts = structural && fitsStructure ? fitsStructure : fits;
-        return end-start <= maxChunkSize && (!accepts || accepts(source.slice(start,end)));
+// Structural merging and splitting share one chunk budget and are interleaved in this traversal.
+// Keep fitting nodes whole; merge consecutive whole siblings; descend into oversized original nodes.
+// A successful merge is emitted directly, never split again. Roots remain independent.
+export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, children = node => node.children, splitLeaf }) {
+    function within(start, end) {
+        // Count the complete candidate, including separators and (through fits) its prefix.
+        return end-start <= maxChunkSize && (!fits || fits(source.slice(start,end)));
     }
     const output = [], stack = [{ nodes: roots, index: 0 }];
     let pending;
@@ -46,9 +44,10 @@ export function hierarchicalBlocks(source, roots, { maxChunkSize, fits, fitsStru
             continue;
         }
         const node = frame.nodes[frame.index++], parent = frame.parent;
-        if (!node.skip && !node.blocked && within(node.start, node.end, node.structural)) {
+        if (!node.skip && !node.blocked && within(node.start, node.end)) {
+            // Structural merging: combine only whole children of the same immediate parent.
             if (pending && parent && pending.parent === parent && !parent.separateChildren && !node.breakBefore &&
-                within(pending.first.start, node.end, parent.structural)) {
+                within(pending.first.start, node.end)) {
                 pending.last = node;
             } else {
                 flush();
@@ -58,6 +57,9 @@ export function hierarchicalBlocks(source, roots, { maxChunkSize, fits, fitsStru
         }
         flush();
         if (node.skip) continue;
+        // Structural splitting: follow the original hierarchy until a node fits, then split
+        // a leaf only as needed by its renderer. Blocked nodes also descend to honor cuts/omissions.
+        // Flushing first prevents fragments from different parents from being merged afterward.
         const nested = children(node);
         if (nested?.length) stack.push({ nodes: nested, parent: node, index: 0 });
         else for (const part of splitLeaf(node)) output.push(part);

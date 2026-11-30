@@ -29,12 +29,12 @@ test('equivalent headed prose uses the same three strategies, budgets and retrie
         const results=[];
         for (const [format,text] of [['html',html],['markdown',markdown]]) {
             const opts={format,strategy,sizeUnit:'tokens',countTokens,maxChunkSize:6,
-                maxStructuralSize:6,maxPassageSize:8,embedBatch:topics,returnEmbedding:false};
+                maxPassageSize:8,embedBatch:topics,returnEmbedding:false};
             const doc=await chunk(text,opts);
             assert.ok(doc.chunks.every(c=>countTokens(c.text)<=8 && c.citations.length));
             const index=await createDocumentIndex([doc],topics,{includeSections:true});
             const hits=await index.search('Which keys?',{sectionWeight:.15});
-            results.push([doc.chunks.map(c=>words(c.text)),hits.map(h=>words(h.context.text))]);
+            results.push([doc.chunks.map(c=>words(c.text)),hits.map(h=>words(h.passage.text))]);
         }
         assert.deepEqual(results[0],results[1],strategy);
     }
@@ -59,7 +59,7 @@ test('page headings have a bounded scope, thematic breaks separate runs and enti
 test('HTML tables keep row boundaries, repeat true column headers and cite the original header each time',async()=>{
     const html='<table><caption>Measurements</caption><tr><td></td><th scope="col">Mass &amp; unit</th></tr>' +
         '<tbody><tr><th scope="row">Lime</th><td>130 grams</td></tr><tr><th scope="row">Pear</th><td>200 grams</td></tr></tbody></table>';
-    const opts={format:'html',sizeUnit:'tokens',countTokens,maxChunkSize:5,maxPassageSize:5,maxStructuralSize:5};
+    const opts={format:'html',sizeUnit:'tokens',countTokens,maxChunkSize:5,maxPassageSize:5};
     const {chunks:rows}=await chunk(html,opts);
     assert.ok(rows.some(c=>c.text.includes('Measurements')));
     for (const fruit of ['Lime','Pear']) {

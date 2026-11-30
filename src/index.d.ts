@@ -89,6 +89,9 @@ export interface DocumentSnapshot<V extends Embedding = number[], F extends Docu
     strategy?: ChunkingStrategy;
     sizeUnit?: 'characters' | 'tokens';
     maxPassageSize?: number;
+    /** @deprecated Read-only compatibility with older snapshots. New documents use maxPassageSize for node lookups. */
+    maxStructuralMergeSize?: number;
+    /** @deprecated Earlier name of the legacy snapshot limit. */
     maxStructuralSize?: number;
     nodes: DocumentNode[];
     chunks: StoredChunk<V,F>[];
@@ -99,7 +102,6 @@ export interface ChunkedDocument<V extends Embedding = number[], F extends Docum
     strategy: ChunkingStrategy;
     sizeUnit: 'characters' | 'tokens';
     maxPassageSize: number;
-    maxStructuralSize: number;
     chunks: DocumentChunk<V,F>[];
 }
 
@@ -109,9 +111,10 @@ export type IndexedDocument<V extends Embedding = number[], F extends DocumentFo
 export type ChunkOptions<V extends Embedding = number[], F extends DocumentFormat = DocumentFormat> = {
     format?: F;
     sourceId?: string;
+    /** Shared size target for structural merging and splitting, measured in sizeUnit. */
     maxChunkSize?: number;
+    /** Hard ceiling for reading passages, including their core and neighboring source text. */
     maxPassageSize?: number;
-    maxStructuralSize?: number;
     sectionRanges?: readonly {start:number, end:number, headingPath?:readonly string[]}[];
     joinParagraphs?: boolean;
     separator?: string | undefined;
@@ -149,11 +152,12 @@ export interface ReadingPassage extends CitedText {
     /** Recoverable source headings and list lead-ins associated with the core. */
     introductions:DocumentNode[];
 }
-export function getChunkContext(doc:DocumentSnapshot<Embedding>, chunkIndex:number,
+/** Return the core chunk and fitting neighboring source text as a cited reading passage. */
+export function getChunkPassage(doc:DocumentSnapshot<Embedding>, chunkIndex:number,
     options?:{neighbors?:0|1,countTokens?:(text:string)=>number}):ReadingPassage;
 export interface DocumentSearchOptions {
     limit?:number;
-    /** Use bounded reading context (1, default) or the core alone (0). Structural context can span several chunks. */
+    /** Use a bounded reading passage (1, default) or the core alone (0). Structural passages can span several chunks. */
     neighbors?:0|1;
     /** Suppress windows sharing at least 75% of the shorter source span. Default true. */
     distinct?:boolean;
@@ -173,7 +177,8 @@ export interface DocumentSearchHit<V extends Embedding = Embedding, C extends St
     score:number;
     match:DocumentNode | SentenceGroup | C;
     chunk:C;
-    context:ReadingPassage;
+    /** The core chunk plus fitting neighboring source text, with citations into the source. */
+    passage:ReadingPassage;
 }
 export interface SentenceGroup extends CitedText {
     type:'sentenceGroup';

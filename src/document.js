@@ -10,7 +10,7 @@ export function passageFits(doc, countTokens, upperLimit) {
     const ceiling = doc.maxPassageSize ?? (tokenMode ? DEFAULT_CONFIG.DOCUMENT_PASSAGE_TOKENS : DEFAULT_CONFIG.DOCUMENT_PASSAGE_CHARACTERS);
     if (!Number.isSafeInteger(ceiling) || ceiling < 1) throw new RangeError('maxPassageSize must be a positive safe integer.');
     if (upperLimit !== undefined && (!Number.isSafeInteger(upperLimit) || upperLimit < 1)) {
-        throw new RangeError('A stored structural limit must be a positive safe integer.');
+        throw new RangeError('A stored legacy node limit must be a positive safe integer.');
     }
     const maximum = Math.min(ceiling,upperLimit ?? ceiling);
     if (!tokenMode) return text => text.length <= maximum;
@@ -99,8 +99,8 @@ export function orderedSectionRanges(ranges, inputLength) {
     return sections;
 }
 
-export function finishDocument(sourceId, format, chunks, nodes, sections, sizeUnit, maxPassageSize, countTokens, maxStructuralSize, strategy) {
-    const document = {format, strategy, nodes, chunks, sizeUnit, maxPassageSize, maxStructuralSize};
+export function finishDocument(sourceId, format, chunks, nodes, sections, sizeUnit, maxPassageSize, countTokens, strategy) {
+    const document = {format, strategy, nodes, chunks, sizeUnit, maxPassageSize};
     if (sizeUnit === 'tokens') documentTokenizers.set(document,countTokens);
     for (const section of sections) {
         const view = clip(nodes[0],section.start,section.end);
@@ -175,7 +175,7 @@ function clip(view, lo, hi) {
 
 // A neighbor can contribute a suffix on the left or a prefix on the right.
 // Use the parser's unit boundaries, preserving source spelling between them.
-function contextEdges(doc, chunk, view, left) {
+function passageEdges(doc, chunk, view, left) {
     const cuts = new Set([left ? 0 : view.text.length]);
     const visible = sourceSpans(view);
     for (const id of chunk.nodeIds) {
@@ -194,7 +194,7 @@ function contextEdges(doc, chunk, view, left) {
 
 function boundedWindow(doc, before, after, core, left, right, fits) {
     const sides = [left,right].map((view,i)=>view?.text ? {
-        view, cuts:contextEdges(doc,i ? after : before,view,!i), next:0, text:''
+        view, cuts:passageEdges(doc,i ? after : before,view,!i), next:0, text:''
     } : null);
     // Grow from the center. Give the shorter accepted side the next unit.
     for (;;) {
@@ -228,7 +228,7 @@ function neighbor(doc,index,step,measure) {
     return {...joinViews(run,'\n\n'),nodeIds:[...new Set(run.flatMap(c=>c.nodeIds))]};
 }
 
-export function chunkContextParts(doc, chunkIndex, neighbors, fits, measure) {
+export function chunkPassageParts(doc, chunkIndex, neighbors, fits, measure) {
     if (neighbors !== 0 && neighbors !== 1) throw new RangeError('neighbors must be 0 or 1.');
     const chunk = doc.chunks[chunkIndex];
     if (!chunk) throw new RangeError('Unknown chunk index.');
@@ -255,12 +255,12 @@ export function chunkContextParts(doc, chunkIndex, neighbors, fits, measure) {
         boundedWindow(doc,before,after,chunk,beforeView,afterView,fits);
 }
 
-export function getChunkContext(doc, chunkIndex, {neighbors = 1, countTokens} = {}) {
+export function getChunkPassage(doc, chunkIndex, {neighbors = 1, countTokens} = {}) {
     const chunk = doc.chunks[chunkIndex];
     const measure = doc.sizeUnit === 'tokens' ? documentTokenizers.get(doc) ?? countTokens : s=>s.length;
     const fits = passageFits(doc,countTokens);
     function read(measureNeighbor) {
-        const parts = chunkContextParts(doc,chunkIndex,neighbors,fits,measureNeighbor);
+        const parts = chunkPassageParts(doc,chunkIndex,neighbors,fits,measureNeighbor);
         return joinViews(parts.filter(v=>v?.text),'\n\n');
     }
     let result = read(doc.strategy==='semantic' && chunk?.layout==='semantic' ? measure : undefined);
@@ -277,7 +277,8 @@ export function getChunkContext(doc, chunkIndex, {neighbors = 1, countTokens} = 
     for (const id of chunk.nodeIds) {
         if (doc.nodes[id].introducedBy !== undefined) introductions.add(doc.nodes[id].introducedBy);
     }
-    const fitsIntro = passageFits(doc,countTokens,doc.maxStructuralSize);
+    // New documents use the reading budget; retain tighter limits only for legacy snapshots.
+    const fitsIntro = passageFits(doc,countTokens,doc.maxStructuralMergeSize ?? doc.maxStructuralSize);
     result.introductions = [...introductions].sort((a,b)=>a-b).map(id=>doc.nodes[id]).filter(node=>fitsIntro(node.text));
     return result;
 }

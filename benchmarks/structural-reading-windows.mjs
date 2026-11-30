@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {readFile,writeFile} from 'node:fs/promises';
 import {join} from 'node:path';
 import {gzipSync,gunzipSync} from 'node:zlib';
-import {getChunkContext} from '../src/index.js';
+import {getChunkPassage} from '../src/index.js';
 import {studyLayout as chunkDocument} from './study-layouts.mjs';
 import {sourceSpans} from '../src/citations.js';
 import {cache,sha256} from './corpora.mjs';
@@ -22,11 +22,11 @@ try {
             const {options,mapping}=await sourceOptions(doc,outlines[key][i].headings,tokenizer.countTokens);
             const canonical=canonicalMapper(mapping), windows={};
             for (const cap of [256,384]) {
-                const layout=await chunkDocument(doc.raw,{...options,maxChunkSize:256,maxStructuralSize:256,maxPassageSize:cap});
+                const layout=await chunkDocument(doc.raw,{...options,maxChunkSize:256,maxStructuralMergeSize:256,maxPassageSize:cap});
                 assert.equal(layout.chunks.length,measured.layouts.blocks256.length);
                 windows[cap]=layout.chunks.map((chunk,j)=>{
                     assert.equal(sha256(chunk.text),measured.hashes[measured.layouts.blocks256[j].core]);
-                    const view=getChunkContext(layout,j);
+                    const view=getChunkPassage(layout,j);
                     const raw=sourceSpans(view), tokens=tokenizer.countTokens(view.text);
                     assert.ok(tokens<=cap);
                     return {raw,ranges:canonical(raw),tokens};

@@ -58,7 +58,7 @@ async function build(key,i,doc,bank) {
     const qs=previous.qs.map(q=>({...q,v:existing(q.v)}));
     const {options,mapping}=await sourceOptions(doc,outlines[key]?.[i]?.headings??[],bank.countTokens);
     const canonical=canonicalMapper(mapping);
-    const structure=await chunkDocument(doc.raw,{...options,strategy:'blocks',maxChunkSize:256,maxStructuralSize:256,maxPassageSize:limit});
+    const structure=await chunkDocument(doc.raw,{...options,strategy:'blocks',maxChunkSize:256,maxStructuralMergeSize:256,maxPassageSize:limit});
     const viewIds=new Map(),views=[];
     function view(a,b,tokens) {
         assert.ok(a>=0 && b>a && b<=doc.source.length && tokens>0 && tokens<=limit);

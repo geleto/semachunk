@@ -45,16 +45,21 @@ All limits use `sizeUnit: 'characters'` by default. For tokens, pass `sizeUnit: 
 | Option | Characters (UTF-16) | Tokens |
 | --- | --- | --- |
 | `maxChunkSize` | 500 for plain text or 1,024 for structured formats | 256 |
-| `maxStructuralSize` | 1,024 | 256 |
 | `maxPassageSize` | 2,048 | 512 |
 
-In `semantic` mode the similarity-based layout targets `maxPassageSize` by default. Its structural layout uses the ordinary `blocks` target. An explicit `maxChunkSize` sets the semantic target and can lower the structural target. `maxStructuralSize` limits whole branches and joins across paragraphs. `maxPassageSize` bounds every returned passage including context. An indivisible fragment or prefix that exceeds the ceiling is flagged with `sizeLimitExceeded` or `tokenLimitExceeded` and skipped by the search index.
+`maxChunkSize` is the shared budget for **structural merging** and **structural splitting**: keep fitting blocks whole, combine eligible whole siblings while they fit, and descend into oversized original blocks to split them. These operations are interleaved in one traversal. An accepted merge is never split again. Structure can leave chunks smaller than the target; indivisible leaves may exceed the soft character target.
+
+In `semantic` mode the similarity-based layout targets `maxPassageSize` by default. Its structural layout uses the ordinary `blocks` target. An explicit `maxChunkSize` sets the semantic target and can lower the structural target. Each layout uses its target for both merging and splitting, including semantic joins across paragraph seams.
+
+`maxPassageSize` is the hard ceiling for reading passages, including the core and neighboring source text, and for displayed structural nodes. An indivisible fragment or prefix that exceeds the ceiling is flagged with `sizeLimitExceeded` or `tokenLimitExceeded` and skipped by the search index.
+
+The separate `maxStructuralMergeSize` option (formerly `maxStructuralSize`) has been removed. Set `maxChunkSize` and remove the retired option; passing either old name raises an error. Older saved documents remain readable and retain their saved node-lookup and introduction limits. Regenerating them with the new API can produce larger merged groups where the old structural cap was lower than the chunk target.
 
 ## Chunking strategies
 
 ### `blocks`
 
-The default strategy keeps a whole document or section together when it fits. When a node is too large, `blocks` descends into its children and groups consecutive siblings that fit. Omitted content and explicit record boundaries keep chunks separate.
+The default strategy keeps a whole document or section together when it fits. When a node is too large, `blocks` descends into its children and groups consecutive whole siblings under the same immediate parent while they fit. Fragments produced by descending into different parents are not subsequently combined. Omitted content and explicit record boundaries keep chunks separate.
 
 ### `pack`
 
@@ -75,11 +80,11 @@ chunks.map(chunk => chunk.text); // ['Add water. Stir well.', 'Stir well. Serve 
 
 One call builds a structural layout followed by a similarity-based layout. Both refer to the same hierarchy and source. In `doc.chunks` each passage has `layout: 'blocks'` or `layout: 'semantic'`. The two layouts can cover the same source text.
 
-The semantic layout scores adjacent siblings from sentences to sections. A similarity below the default cutoff of 0.15 creates a boundary even within a fitting parent. Adjacent sibling paragraphs can rejoin within the structural limit. Pass `joinParagraphs: false` to preserve those cuts. `embedBatch` is required for boundary scoring even with `returnEmbedding: false`.
+The semantic layout scores adjacent siblings from sentences to sections. A similarity below the default cutoff of 0.15 creates a boundary even within a fitting parent. Adjacent sibling paragraphs can rejoin within `maxChunkSize`. Pass `joinParagraphs: false` to preserve those cuts. `embedBatch` is required for boundary scoring even with `returnEmbedding: false`.
 
 ## What chunk returns
 
-`chunk(text, options?)` returns a `Promise<ChunkedDocument>`. The document contains `chunks`, the parsed hierarchy in `nodes`, the `format`, `strategy`, `sizeUnit`, `maxStructuralSize` and `maxPassageSize`. Pass `sourceId` to identify the source in citations and search results.
+`chunk(text, options?)` returns a `Promise<ChunkedDocument>`. The document contains `chunks`, the parsed hierarchy in `nodes`, the `format`, `strategy`, `sizeUnit` and `maxPassageSize`. Pass `sourceId` to identify the source in citations and search results.
 
 `DocumentChunk` is the TypeScript type of **one passage** in `doc.chunks`. For example, `await chunk('Heat the stock.', { sourceId: 'recipe' })` returns a document whose first chunk is
 
@@ -112,7 +117,7 @@ const hits = await search(docs, questionVector, { queryText: question, limit: 3 
 const baseline = await search(docs, question, { rerank: false, limit: 3 });
 ```
 
-`search(docOrDocs, query, options?)` returns a promise of ranked hits. The default `limit` is five across the collection. `docs[hit.documentIndex].chunks[hit.chunkIndex]` is the exact passage in `hit.chunk`. For a single document, `documentIndex` is zero. `hit.score` is the passage score. `hit.match` gives the best matching indexed detail or, when there is none, the core passage. Display `hit.context.text` and use `hit.context.citations` to cite it.
+`search(docOrDocs, query, options?)` returns a promise of ranked hits. The default `limit` is five across the collection. `docs[hit.documentIndex].chunks[hit.chunkIndex]` is the exact core chunk in `hit.chunk`. For a single document, `documentIndex` is zero. `hit.score` is the passage score. `hit.match` gives the best matching indexed detail or, when there is none, the core chunk. `hit.passage` contains the core plus fitting neighboring source text. Display `hit.passage.text` and use `hit.passage.citations` to cite it.
 
 Passage reranking is enabled by default. The current method scores the words in each displayed passage with BM25, standardizes both lexical and embedding-based scores across all candidates, and combines **85% embedding-based score and 15% BM25** before overlap filtering and the result limit. The blended `hit.score` is relative to that query and collection. A vector alone, or a query whose words give every passage the same lexical score, uses the original embedding-based scores. Supply `queryText` alongside a precomputed vector to enable the same lexical matching as a text query.
 
@@ -120,11 +125,11 @@ Use `{ rerank: false }` to compare chunking strategies using their original embe
 
 With `index: true`, `chunk` stores the distinct passage, paragraph and eligible section vectors in `doc.index`. Appending another indexed document reuses the vectors already prepared. When a source changes, replace its document in the array with a fresh `chunk` result. Set `returnEmbedding: false` to omit the extra copy of the core vector on each chunk. For a document created without an index, `search` can prepare the missing vectors on first use with `embedBatch` and reuse them in memory.
 
-Use the same embedding model for every document and query. A text query is embedded once for the collection. Live documents remember their callback. To search indexed documents loaded from JSON, pass a query vector, or pass a string and `{ embedBatch }`. For token-sized documents loaded from storage, also pass the original `{ countTokens }` so the returned context respects its budget.
+Use the same embedding model for every document and query. A text query is embedded once for the collection. Live documents remember their callback. To search indexed documents loaded from JSON, pass a query vector, or pass a string and `{ embedBatch }`. For token-sized documents loaded from storage, also pass the original `{ countTokens }` so the returned passage respects its budget.
 
 Chunk scoring blends the core and the best contained paragraph equally. Paragraphs are embedded with their nearest heading. Semantic-layout cores mix 70% of their vector with 30% from eligible immediately adjacent chunks in that layout, within the authored section. A single eligible neighbour gets the full 30%. Both layouts of a semantic document give an eligible enclosing section 15% of the score by default. Search suppresses results from the same source that overlap by at least 75% of the shorter passage. [Retrieval benchmark](benchmarks/results/2026-11-28-mastra-finalists.md)
 
-Displayed context keeps the core intact and stays within its section or record and `maxPassageSize`. For a structural chunk, the reader first fits text from the immediate neighbour on each side. It uses a wider window only when that window retains every source span in the first one. This applies to standalone `blocks` and structural hits in `semantic`. Similarity-split chunks can draw from several neighbours. Packed chunks draw from one per side. Use `neighbors: 0` to display the core alone. `getChunkContext(doc, chunkIndex)` returns the same reading passage, including its cited headings and list introductions. [Structural reading-window results](benchmarks/results/2026-11-28-blocks-retrieval.md)
+The reading passage keeps the core intact and stays within its section or record and `maxPassageSize`. For a structural chunk, the reader first fits text from the immediate neighbour on each side. It uses a wider window only when that window retains every source span in the first one. This applies to standalone `blocks` and structural hits in `semantic`. Similarity-split chunks can draw from several neighbours. Packed chunks draw from one per side. Use `neighbors: 0` to display the core alone. `getChunkPassage(doc, chunkIndex)` returns the same reading passage and exposes associated headings and list introductions in `introductions`. [Structural reading-window results](benchmarks/results/2026-11-28-blocks-retrieval.md)
 
 Citation offsets are half-open UTF-16 ranges in both the input and the displayed text. The displayed `&` in `<p>A &amp; B</p>` maps from output `[2,3)` to input `[5,10)`. Search returns original paragraph text and citations even when its embedding includes a heading.
 
@@ -132,9 +137,9 @@ Citation offsets are half-open UTF-16 ranges in both the input and the displayed
 
 Use `const index = await createDocumentIndex(docOrDocs, embedBatch, options)` for direct node lookup, custom detail types or index statistics. It shares equal embedding inputs across documents. `index.search(query)` uses the same passage scorer as `search`. `index.stats` reports sources, layouts, candidate chunks and distinct embeddings. Pass `detailTypes: ['paragraph','sentence']` to index sentences, or `sentenceGrouping: {maxSentences: 3, minSimilarity: 0.25}` to index groups of adjacent sentences in a paragraph. `index.searchNodes(query, { types: ['paragraph'] })` returns the matching nodes and their citations.
 
-`includeSections` controls section indexing and `sectionWeight` overrides the default score share. For standalone `blocks` and `pack` documents the default share is zero. `includeDocuments` enables whole-source keys, with explicit `documentWeight` for passage ranking. `useContainedSections` lets fitting sections inside a chunk compete with paragraph matches. The top-level `search` can also take these weights and uses `embedBatch` for any extra keys they require. `searchNodes` ordinarily returns sections or whole documents that fit the structural limit. To request full nodes of any size, pass `includeOversized: true`. A provider with a per-input limit needs a length-aware callback for large routing nodes.
+`includeSections` controls section indexing and `sectionWeight` overrides the default score share. For standalone `blocks` and `pack` documents the default share is zero. `includeDocuments` enables whole-source keys, with explicit `documentWeight` for passage ranking. `useContainedSections` lets fitting sections inside a chunk compete with paragraph matches. The top-level `search` can also take these weights and uses `embedBatch` for any extra keys they require. `searchNodes` ordinarily returns sections or whole documents that fit `maxPassageSize` (or a tighter node limit stored in a legacy snapshot). To request full nodes of any size, pass `includeOversized: true`. A provider with a per-input limit needs a length-aware callback for large routing nodes.
 
-To supply an outline for flattened text, pass `sectionRanges` to `chunk` with original `{start, end, headingPath?}` intervals. These add retrieval nodes while preserving the parser's chunk boundaries. `createDocumentIndex` and `getChunkContext` also accept `countTokens` for restored documents.
+To supply an outline for flattened text, pass `sectionRanges` to `chunk` with original `{start, end, headingPath?}` intervals. These add retrieval nodes while preserving the parser's chunk boundaries. `createDocumentIndex` and `getChunkPassage` also accept `countTokens` for restored documents.
 
 ## Format details
 

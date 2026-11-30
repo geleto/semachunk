@@ -78,12 +78,10 @@ export async function splitPassages(text, embedBatchCallback, options, capture) 
 	const prefix = chunkPrefix?.trim() ? chunkPrefix + ': ' : '';
 	const fits = capture?.characterCeiling === undefined ? tokenBudget(maxChunkTokens,countTokens,prefix) :
 		tokenBudget(capture.characterCeiling,text=>text.length,prefix);
-	const fitsStructure = capture?.structuralLimit === undefined ? undefined :
-		tokenBudget(capture.structuralLimit,capture.characterCeiling === undefined ? countTokens : text=>text.length,prefix);
 	const fitsOverlap = chunkOverlap > 0 && (maxChunkTokens === Infinity
 		? text => text.length <= chunkOverlap : tokenBudget(chunkOverlap, countTokens, ''));
 	const parsing = {
-		strategy, fits, fitsStructure, locale, excludeNonLetterSentences, maxChunkSize,
+		strategy, fits, locale, excludeNonLetterSentences, maxChunkSize,
 		joinParagraphs:options?.joinParagraphs, combineChunksSimilarityThreshold,
 		calibrate: mergeThresholdMode === 'document' && options?.combineChunksSimilarityThreshold === undefined
 	};
@@ -105,7 +103,7 @@ export async function splitPassages(text, embedBatchCallback, options, capture) 
 				throw error;
 			})
 		]);
-		output = chunkJsonRecords(text, maxChunkSize, fits, locale, parser, capture, fitsStructure);
+		output = chunkJsonRecords(text, maxChunkSize, fits, locale, parser, capture);
 	} else if (inputFormat === 'markdown' || inputFormat === 'html') {
 		const { chunkStructured } = await import('./structured-chunks.js');
 		const parse = inputFormat === 'html' ? (await import('./html.js')).parseHtml :

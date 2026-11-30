@@ -68,7 +68,7 @@ async function load(key,i,doc) {
     archive.clear();
     ix.hashes.forEach((hash,j)=>archive.set(hash,new Float32Array(blob.buffer,blob.byteOffset+j*dimension*4,dimension)));
     // This historical control intentionally permits its original whole windows.
-    const opt={format:doc.format,sourceId:doc.id,includeHierarchy:true,returnEmbedding:false,maxPassageSize:Number.MAX_SAFE_INTEGER,maxStructuralSize:Infinity};
+    const opt={format:doc.format,sourceId:doc.id,includeHierarchy:true,returnEmbedding:false,maxPassageSize:Number.MAX_SAFE_INTEGER,maxStructuralMergeSize:Infinity};
     let input=doc.raw, restored;
     const outline=outlines[key][i];
     assert.equal(outline.id,doc.id);
@@ -158,7 +158,7 @@ async function score(rows,pool) {
             if (!evidence.has(key)) evidence.set(key,{doc:row.doc.id,id:q.id,domain:domains.get(row.doc.id),hits:{}});
             for (const w of rangesOnly?[.15]:combined?[0,.15]:[0]) {
                 const hits=await index.search(vectors.get(sha256(q.text)),{sectionWeight:w,rerank:false});
-                evidence.get(key).hits[[pool,name,w].join('/')]=hits.map(h=>[h.sourceId,canonicalSpans(byId.get(h.sourceId),h.context)]);
+                evidence.get(key).hits[[pool,name,w].join('/')]=hits.map(h=>[h.sourceId,canonicalSpans(byId.get(h.sourceId),h.passage)]);
             }
         }
     }

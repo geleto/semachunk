@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { gzipSync, gunzipSync } from 'node:zlib';
-import { chunk, getChunkContext } from '../src/index.js';
+import { chunk, getChunkPassage } from '../src/index.js';
 import { alignWhitespace, covers, joinViews, sourceSpans } from '../src/citations.js';
-import { chunkContextParts } from '../src/document.js';
+import { chunkPassageParts } from '../src/document.js';
 import { parseTextTree } from '../src/sentences.js';
 import { canonicalMapper, sourceOptions } from './bounded-source.mjs';
 import { cache, sha256 } from './corpora.mjs';
@@ -45,7 +45,7 @@ async function replay(inputs, known, bank) {
 
 function adjacentPairs(doc, blocks, views, add) {
     const spans = doc.nodes.map(sourceSpans);
-    const available = doc.chunks.map((_,i)=>chunkContextParts(doc,i,1,()=>true));
+    const available = doc.chunks.map((_,i)=>chunkPassageParts(doc,i,1,()=>true));
     const viewed = new Set(blocks.map(c=>JSON.stringify([views[c.win].raw,views[c.win].tokens])));
     const heads = blocks.map((c,i)=>{
         const range = views[c.bare].raw;
@@ -95,7 +95,7 @@ async function build(source,key,i,fold,bank,splitBank) {
         options:{format:'html',sourceId:source.id,sizeUnit:'tokens',countTokens:bank.countTokens,returnEmbedding:false},
         mapping:alignWhitespace((await parseTextTree(source.raw,{inputFormat:'html'},true)).view,source.source).citations
     } : await sourceOptions(source,headings[key]?.[i]?.headings ?? [],bank.countTokens);
-    const doc = await chunk(source.raw,{...options,strategy:'semantic',maxChunkSize:512,maxStructuralSize:256,maxPassageSize:512,
+    const doc = await chunk(source.raw,{...options,strategy:'semantic',maxChunkSize:512,maxStructuralMergeSize:256,maxPassageSize:512,
         similarityThreshold:.15,joinParagraphs:true,embedBatch:inputs=>replay(inputs,edges,splitBank)});
     const canonical = canonicalMapper(mapping), texts = new Map(), views = [], seen = new Map();
     function keyFor(text,node) {
@@ -141,7 +141,7 @@ async function build(source,key,i,fold,bank,splitBank) {
     let pos=0;
     for (const name of ['blocks','semantic']) {
         for (const [j,c] of layouts[name].entries()) {
-            const win = add(getChunkContext(doc,pos++,{countTokens:bank.countTokens}));
+            const win = add(getChunkPassage(doc,pos++,{countTokens:bank.countTokens}));
             if (name==='blocks' && structural) {
                 const a=structural.ix.layouts.blocks[j], v=structural.ix.views;
                 const expected=covers(v[a.wide].raw,v[a.win].raw)?v[a.wide]:v[a.win];

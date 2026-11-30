@@ -1,5 +1,5 @@
 import {joinViews} from '../src/citations.js';
-import {chunkContextParts,passageFits} from '../src/document.js';
+import {chunkPassageParts,passageFits} from '../src/document.js';
 
 // Assemble virtual left/right neighbours, then use the production section clipping,
 // exact token ceiling and parser-unit selection. The core is always retained.
@@ -21,6 +21,6 @@ export function centeredPassage(doc, tokens, countTokens) {
             hi=Math.min(tokens.length,index+1+radius);
         }
         virtual.chunks=[neighbor(lo,index),doc.chunks[index],neighbor(index+1,hi)];
-        return {lo,hi,parts:chunkContextParts(virtual,1,1,fits)};
+        return {lo,hi,parts:chunkPassageParts(virtual,1,1,fits)};
     };
 }

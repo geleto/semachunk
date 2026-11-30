@@ -69,6 +69,16 @@ test('blank lines, wrapped prose and sentence-aligned lines have distinct roles 
     assert.deepEqual(bodies(await blocks('first row  \nsecond row', 'markdown', { maxChunkSize: 12 })), ['first row  \n', 'second row']);
 });
 
+test('splitting oversized paragraphs keeps fragments from different parents separate', async () => {
+    const source = 'Alpha one. A.\n\nB. Omega two.';
+    for (const inputFormat of ['text','markdown']) {
+        for (const sizing of [{maxChunkSize:12},{maxChunkTokens:12,countTokens:s=>s.length}]) {
+            const chunks = await blocks(source,inputFormat,sizing);
+            assert.deepEqual(bodies(chunks).map(s=>s.trim()),['Alpha one.','A.','B.','Omega two.']);
+        }
+    }
+});
+
 test('plain headings and HTML scopes supply hierarchy without promoting ordinary paragraphs', async () => {
     const section = '# Procedure\n\n## Add\n\nMint.\n\n## Remove\n\nDrop.';
     assert.deepEqual(bodies(await blocks(section + '\n\n# Other\n\nAfter.', 'text')), [section + '\n\n# Other\n\nAfter.']);

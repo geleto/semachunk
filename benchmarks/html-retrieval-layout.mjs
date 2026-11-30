@@ -1,5 +1,5 @@
 import {covers,joinViews,sourceSpans} from '../src/citations.js';
-import {chunkContextParts,passageFits} from '../src/document.js';
+import {chunkPassageParts,passageFits} from '../src/document.js';
 import {centeredPassage} from './centered-passage.mjs';
 
 export function semachunkLayout(doc,blocks,keyFor,addView,count,semantic) {
@@ -15,7 +15,7 @@ export function semachunkLayout(doc,blocks,keyFor,addView,count,semantic) {
     return doc.chunks.map((c,j)=>{
         const core=sourceSpans(c);
         const section=sections.find(n=>covers(spans[n.id],core) && !covers(core,spans[n.id]) && !covers(spans[n.id],spans[0]));
-        const parts=chunkContextParts(doc,j,1,fits);
+        const parts=chunkPassageParts(doc,j,1,fits);
         const display=joinViews((centered?centered(j,'budget').parts:parts).filter(p=>p?.text),'\n\n');
         return {v:keyFor(c.text),pa:c.nodeIds.filter(n=>paragraphs.has(n) && !covers(spans[n],core)).map(n=>keyFor(blocks.nodes[n].text,blocks.nodes[n])),
             section:section?keyFor(section.text):-1,bare:addView(c),win:addView(display),

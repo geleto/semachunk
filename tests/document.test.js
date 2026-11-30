@@ -1,47 +1,70 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import {chunk,createDocumentIndex,getChunkContext} from '../src/index.js';
+import {chunk,createDocumentIndex,getChunkPassage} from '../src/index.js';
 
 const embed = async texts => texts.map(t=>[t.length,1]);
 
-test('upper branches and paragraph joins have a smaller budget than a single prose block',async()=>{
+test('structural merging and splitting share the chunk budget across formats and size units',async()=>{
     const prose='Red beans simmer. They soften slowly.';
     const raw='# Care\n\n'+prose+'\n\nWash rice.\n\nCover pan.';
     const html='<section><h1>Care</h1><p>'+prose+'</p><p>Wash rice.</p><p>Cover pan.</p></section>';
     const characterDefaults=await chunk(raw);
     const tokenDefaults=await chunk(raw,{sizeUnit:'tokens',countTokens:s=>s.length});
-    assert.deepEqual([characterDefaults.maxStructuralSize,characterDefaults.maxPassageSize],[1024,2048]);
-    assert.deepEqual([tokenDefaults.maxStructuralSize,tokenDefaults.maxPassageSize],[256,512]);
+    assert.equal(characterDefaults.maxPassageSize,2048);
+    assert.equal(tokenDefaults.maxPassageSize,512);
+    assert.ok(!('maxStructuralMergeSize' in characterDefaults) && !('maxStructuralMergeSize' in tokenDefaults));
     for(const strategy of ['blocks','semantic']) {
         for(const format of ['text','markdown','html']) {
             for(const sizing of [{},{sizeUnit:'tokens',countTokens:s=>s.length}]) {
                 const source=format==='html'?html:raw;
-                const options={...sizing,format,strategy,maxChunkSize:100,maxPassageSize:100,maxStructuralSize:18,
+                const options={...sizing,format,strategy,maxChunkSize:100,maxPassageSize:100,
                     embedBatch:async ts=>ts.map(()=>[1]),joinParagraphs:strategy==='semantic',returnEmbedding:false};
                 const d=await chunk(source,options);
-                assert.deepEqual(d.chunks.filter(c=>c.layout===strategy).map(c=>c.text),[format==='html'?'Care':'# Care',prose,'Wash rice.','Cover pan.']);
+                assert.equal(d.chunks.filter(c=>c.layout===strategy).length,1);
                 assert.ok(d.chunks.every(c=>c.citations.every(r=>source.slice(r.start,r.end)===c.text.slice(r.outputStart,r.outputEnd))));
-                assert.ok(d.chunks.every((_,i)=>getChunkContext(d,i).text.length<=100));
-                const relaxed=await chunk(source,{...options,maxStructuralSize:Infinity});
-                assert.equal(relaxed.chunks.filter(c=>c.layout===strategy).length,1);
+                assert.ok(d.chunks.every((_,i)=>getChunkPassage(d,i).text.length<=100));
+                const small=await chunk(source,{...options,maxChunkSize:22});
+                const texts=small.chunks.filter(c=>c.layout===strategy).map(c=>c.text.trim());
+                assert.ok(texts.includes('Red beans simmer.') && texts.includes('They soften slowly.'));
+                assert.ok(texts.includes('Wash rice.\n\nCover pan.'));
+                assert.ok(texts.every(t=>t.length<=22));
+                assert.deepEqual(small.nodes,d.nodes); // Chunk formation never collapses the saved source tree.
             }
         }
     }
-    const nested=await chunk('# A\n\n## B\n\n'+prose,{format:'markdown',maxChunkSize:100,maxStructuralSize:9});
-    assert.deepEqual(nested.chunks.map(c=>c.text),['# A','## B',prose]);
-    assert.deepEqual(nested.chunks.map(c=>c.headingPath),[['A'],['A','B'],['A','B']]);
-    const json=await chunk('{"a":{"x":111,"y":222},"b":"one value remains long"}',
-        {format:'json',maxChunkSize:80,maxStructuralSize:18});
+    const nested=await chunk('# A\n\n## B\n\n'+prose,{format:'markdown',maxChunkSize:100});
+    assert.equal(nested.chunks.length,1);
+    assert.deepEqual(nested.chunks[0].headingPath,['A']);
+    const json=await chunk('{"a":{"x":111,"y":222},"b":333}',{format:'json',maxChunkSize:22});
     assert.deepEqual(json.chunks.map(c=>c.jsonPointer),['/a','/b']);
-    const nonadditive=await chunk('Wash rice.\n\nCover pan.',{sizeUnit:'tokens',maxChunkSize:100,
-        maxStructuralSize:5,countTokens:s=>s.includes('rice.\n\nCover')?50:s.split(/\s+/u).length});
+    const nonadditive=await chunk('Wash rice.\n\nCover pan.',{sizeUnit:'tokens',maxChunkSize:5,
+        countTokens:s=>s.includes('rice.\n\nCover')?50:s.split(/\s+/u).length});
     assert.equal(nonadditive.chunks.length,2);
-    for(const bad of [0,-1,NaN,2.5]) await assert.rejects(chunk(raw,{maxStructuralSize:bad}),/maxStructuralSize/);
+    for(const name of ['maxStructuralSize','maxStructuralMergeSize']) {
+        await assert.rejects(chunk(raw,{[name]:18}),/Use maxChunkSize for both structural merging and splitting/);
+    }
+});
+
+test('a fitting group and an equally sized original paragraph use the same size target',async()=>{
+    const paragraphs=['First. '.repeat(29).trim(),'Second. '.repeat(25).trim()];
+    for(const strategy of ['blocks','semantic']) {
+        for(const sizing of [{},{sizeUnit:'tokens',countTokens:s=>s.length}]) {
+            const options={...sizing,strategy,maxChunkSize:512,embedBatch:async ts=>ts.map(()=>[1]),returnEmbedding:false};
+            for(const separator of [' ','\n\n']) {
+                const source=paragraphs.join(separator);
+                const doc=await chunk(source,options);
+                assert.deepEqual(doc.chunks.filter(c=>c.layout===strategy).map(c=>c.text),[source]);
+                const smaller=await chunk(source,{...options,maxChunkSize:256});
+                const cores=smaller.chunks.filter(c=>c.layout===strategy);
+                assert.ok(cores.length>1 && cores.every(c=>c.text.length<=256));
+            }
+        }
+    }
 });
 
 test('large routing nodes rank passages and require an explicit full-node lookup',async()=>{
-    const raw='# Guide\n\nFirst paragraph.\n\nSecond paragraph.\n\n# End\n\nTiny.\n\nFin.';
-    const options={sourceId:'guide',sizeUnit:'tokens',countTokens:s=>s.length,maxStructuralSize:22,maxPassageSize:45};
+    const raw='# Guide\n\nFirst longer paragraph.\n\nSecond longer paragraph.\n\n# End\n\nTiny.\n\nFin.';
+    const options={sourceId:'guide',sizeUnit:'tokens',countTokens:s=>s.length,maxChunkSize:22,maxPassageSize:45};
     const d=await chunk(raw,options);
     const saved=JSON.parse(JSON.stringify(d));
     const index=await createDocumentIndex([saved],embed,{includeSections:true,includeDocuments:true,countTokens:options.countTokens});
@@ -51,11 +74,26 @@ test('large routing nodes rank passages and require an explicit full-node lookup
     const [full]=await index.searchNodes([1,0],{types:['document'],includeOversized:true});
     assert.equal(full.node.text,raw);
     const hits=await index.search([1,0],{sectionWeight:.15,documentWeight:.10,useContainedSections:true});
-    assert.ok(hits.length && hits.every(h=>h.context.text.length<=45));
-    const large=await chunk(raw,{...options,maxStructuralSize:90,maxPassageSize:100});
+    assert.ok(hits.length && hits.every(h=>h.passage.text.length<=45));
+    const large=await chunk(raw,{...options,maxChunkSize:90,maxPassageSize:100});
     for (const docs of [[large,saved],[saved,large]]) {
         const shared=await createDocumentIndex(docs,embed,{includeDocuments:true,countTokens:options.countTokens});
         assert.deepEqual(await shared.searchNodes([1,0],{types:['document']}),[]);
+    }
+});
+
+test('legacy snapshots retain their saved node and introduction limits',async()=>{
+    const raw='# Introduction\n\nFirst.\n\nSecond.';
+    const doc=await chunk(raw,{format:'markdown',maxChunkSize:8,maxPassageSize:100});
+    assert.deepEqual(getChunkPassage(doc,0).introductions.map(n=>n.text),['# Introduction']);
+    const current=await createDocumentIndex(doc,embed,{includeDocuments:true});
+    assert.equal((await current.searchNodes([1,0],{types:['document']})).length,1);
+    for(const name of ['maxStructuralSize','maxStructuralMergeSize']) {
+        const saved={...JSON.parse(JSON.stringify(doc)),[name]:8};
+        assert.deepEqual(getChunkPassage(saved,0).introductions,[]);
+        const index=await createDocumentIndex(saved,embed,{includeDocuments:true});
+        assert.deepEqual(await index.searchNodes([1,0],{types:['document']}),[]);
+        assert.equal((await index.searchNodes([1,0],{types:['document'],includeOversized:true}))[0].node.text,raw);
     }
 });
 
@@ -119,22 +157,22 @@ test('Markdown exposes nested authored sections, headings, list introductions an
     assert.ok(d.nodes.every(n=>n.sourceId==='notes'));
     assert.ok(d.chunks.every(c=>c.nodeIds.every(i=>d.nodes[i])));
     const index=d.chunks.findIndex(c=>c.text.includes('Red'));
-    assert.ok(getChunkContext(d,index).introductions.some(n=>n.id===list.introducedBy));
+    assert.ok(getChunkPassage(d,index).introductions.some(n=>n.id===list.introducedBy));
 });
 
-test('context clips a neighbor that spans a sibling heading, and keeps whole center passages',async()=>{
+test('passage clips a neighbor that spans a sibling heading, and keeps whole center passages',async()=>{
     const raw='# A\n\nAlpha one.\n\nAlpha two.\n\n# B\n\nBeta one.\n\nBeta two.';
     const d=await chunk(raw,{strategy:'pack',maxChunkSize:21});
     const crossing=d.chunks.findIndex(c=>c.text.includes('Alpha two.') && c.text.includes('# B'));
     assert.ok(crossing>=0);
-    const left=getChunkContext(d,crossing-1), center=getChunkContext(d,crossing);
+    const left=getChunkPassage(d,crossing-1), center=getChunkPassage(d,crossing);
     assert.match(left.text,/Alpha two\./); assert.doesNotMatch(left.text,/# B|Beta/);
     assert.match(center.text,/# B/); assert.match(center.text,/Alpha two\./);
-    assert.equal(getChunkContext(d,crossing,{neighbors:0}).text,d.chunks[crossing].text);
+    assert.equal(getChunkPassage(d,crossing,{neighbors:0}).text,d.chunks[crossing].text);
     for (const [format,source,opts] of [['json','[{"v":1},{"v":2}]',{}],['text','red|blue',{separator:'|'}]]) {
         const doc=await chunk(source,{format,...opts});
-        assert.equal(getChunkContext(doc,0).text,doc.chunks[0].text);
-        assert.equal(getChunkContext(doc,1).text,doc.chunks[1].text);
+        assert.equal(getChunkPassage(doc,0).text,doc.chunks[0].text);
+        assert.equal(getChunkPassage(doc,1).text,doc.chunks[1].text);
     }
 });
 
@@ -153,7 +191,7 @@ test('the index deduplicates vectors, keeps citations for each source, and embed
     assert.equal(hits[0].score,.5);
     assert.equal(hits[0].match.text,'Water the iris.');
     assert.equal(raw.slice(hits[0].match.citations[0].start,hits[0].match.citations[0].end),'Water the iris.');
-    assert.equal(hits[0].chunk.text,raw); assert.equal(hits[0].context.text,raw);
+    assert.equal(hits[0].chunk.text,raw); assert.equal(hits[0].passage.text,raw);
     assert.equal((await index.search([1,0],{distinct:false})).length,3);
     assert.equal(calls.length,4);
     await assert.rejects(index.search([1,2,3]),/dimension/);
@@ -183,14 +221,14 @@ test('paragraph searches distinguish identical text by its nearest heading and c
     const nodes=await index.searchNodes(query,{types:['paragraph'],limit:3});
     assert.deepEqual(new Set(hits.map(h=>h.sourceId)),new Set(Object.keys(sources)));
     const nodeBySource=new Map(nodes.map(h=>[h.sourceId,h.node]));
-    for (const {sourceId,score,match,chunk,context} of hits) {
+    for (const {sourceId,score,match,chunk,passage} of hits) {
         assert.equal(score,.5);
         assert.deepEqual(match,nodeBySource.get(sourceId));
         assert.equal(match.text,body);
         assert.deepEqual(match.headingPath,['Guide','Renewals']);
         const start=sources[sourceId].lastIndexOf(body);
         assert.deepEqual(match.citations,[{start,end:start+body.length,outputStart:0,outputEnd:body.length}]);
-        assert.equal(context.text,chunk.text);
+        assert.equal(passage.text,chunk.text);
     }
 });
 
@@ -246,7 +284,7 @@ test('source-outline ranges rank original chunks independently of chunk and read
     const range={start,end:raw.length,headingPath:['Insurance']};
     const doc=await chunk(raw,{maxChunkSize:9,sectionRanges:[range,range]});
     assert.deepEqual(doc.chunks.map(c=>c.text),plain.chunks.map(c=>c.text));
-    for(const [i] of doc.chunks.entries()) assert.deepEqual(getChunkContext(doc,i),getChunkContext(plain,i));
+    for(const [i] of doc.chunks.entries()) assert.deepEqual(getChunkPassage(doc,i),getChunkPassage(plain,i));
     const section=doc.nodes.find(n=>n.retrievalOnly);
     assert.equal(doc.nodes.filter(n=>n.retrievalOnly).length,1);
     assert.deepEqual(section.headingPath,['Insurance']);
@@ -272,14 +310,14 @@ test('a shared hard passage budget keeps both the complete core and the cited pa
         const hits=await index.search('near',{limit:100,distinct:false});
         assert.equal(hits.length,d.chunks.length);
         for(const h of hits) {
-            assert.ok(h.chunk.text.length<=21 && h.context.text.length<=37);
-            assert.ok(h.context.text.includes(h.chunk.text));
-            assert.equal(getChunkContext(d,h.chunkIndex,{neighbors:0}).text,h.chunk.text);
-            for(const r of h.context.citations) assert.equal(raw.slice(r.start,r.end),h.context.text.slice(r.outputStart,r.outputEnd));
+            assert.ok(h.chunk.text.length<=21 && h.passage.text.length<=37);
+            assert.ok(h.passage.text.includes(h.chunk.text));
+            assert.equal(getChunkPassage(d,h.chunkIndex,{neighbors:0}).text,h.chunk.text);
+            for(const r of h.passage.citations) assert.equal(raw.slice(r.start,r.end),h.passage.text.slice(r.outputStart,r.outputEnd));
         }
         if(strategy==='blocks') {
             const h=hits.find(h=>h.chunk.text==='Center here.');
-            assert.equal(h.context.text,'Left near.\n\nCenter here.\n\nRight near.');
+            assert.equal(h.passage.text,'Left near.\n\nCenter here.\n\nRight near.');
         }
         const restored=JSON.parse(JSON.stringify(d));
         await assert.rejects(createDocumentIndex([restored],embed),/countTokens/);
@@ -296,21 +334,21 @@ test('large unbroken text, prefixes and nonadditive tokenizers respect the finit
         assert.ok(d.chunks.length>1);
         assert.equal(d.chunks.filter(c=>c.layout===strategy).map(c=>c.text.slice('Title: '.length)).join(''),raw);
         assert.ok(d.chunks.every(c=>c.text.length<=220));
-        assert.ok(d.chunks.every((_,i)=>getChunkContext(d,i).text.length<=220));
+        assert.ok(d.chunks.every((_,i)=>getChunkPassage(d,i).text.length<=220));
     }
     await assert.rejects(chunk('X',{maxPassageSize:Infinity}),/maxPassageSize/);
     const tiny=await chunk('😀',{maxPassageSize:1});
     assert.equal(tiny.chunks[0].sizeLimitExceeded,true);
     assert.deepEqual(await (await createDocumentIndex([tiny],embed)).search('x'),[]);
-    assert.throws(()=>getChunkContext(tiny,0),/budget/);
+    assert.throws(()=>getChunkPassage(tiny,0),/budget/);
     const countTokens=s=>s.length+(s.includes('One.\n\nTwo.')?100:0);
     const doc=await chunk('One.\n\nTwo.\n\nThree.',{sizeUnit:'tokens',countTokens,maxChunkSize:6,maxPassageSize:20});
-    for(const [i] of doc.chunks.entries()) assert.ok(countTokens(getChunkContext(doc,i).text)<=20);
+    for(const [i] of doc.chunks.entries()) assert.ok(countTokens(getChunkPassage(doc,i).text)<=20);
     const legacy=await chunk('Old passage.');
     delete legacy.maxPassageSize;
     delete legacy.sizeUnit;
     const legacyIndex=await createDocumentIndex([legacy],embed);
-    assert.equal((await legacyIndex.search('Old.'))[0].context.text,'Old passage.');
+    assert.equal((await legacyIndex.search('Old.'))[0].passage.text,'Old passage.');
 });
 
 test('sentence keys are optional, and grouped keys preserve paragraph, chunk and citation identity',async()=>{

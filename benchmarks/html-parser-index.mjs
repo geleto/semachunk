@@ -69,7 +69,7 @@ async function build(key, doc, i, bank) {
         const raw = converted ? converted.markdown : doc.raw;
         const canonical = converted ? converted.canonical : canonicalMapper(visible.citations);
         const options = {format,sourceId:doc.id,includeHierarchy:true,returnEmbedding:false,sizeUnit:'tokens',
-            countTokens:bank.countTokens,maxStructuralSize:256,maxPassageSize:512};
+            countTokens:bank.countTokens,maxStructuralMergeSize:256,maxPassageSize:512};
         const blocks = await chunkDocument(raw,{...options,strategy:'blocks',maxChunkSize:256});
         const semantic = await chunkDocument(raw,{...options,strategy:'semantic-blocks',maxChunkSize:512,
             similarityThreshold:.15,joinParagraphs:true,embedBatch:embed});

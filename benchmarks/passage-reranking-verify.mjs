@@ -50,9 +50,9 @@ try {
                 hits.forEach((h,i)=>{
                     const v=expected[i];
                     assert.equal(h.sourceId,v.source,scope+' '+id);
-                    assert.deepEqual(sourceSpans(h.context),v.raw,scope+' '+id+' rank '+(i+1));
-                    assert.equal(h.context.text,data.passages[v.text]);
-                    assert.equal(bank.countTokens(h.context.text),v.tokens);
+                    assert.deepEqual(sourceSpans(h.passage),v.raw,scope+' '+id+' rank '+(i+1));
+                    assert.equal(h.passage.text,data.passages[v.text]);
+                    assert.equal(bank.countTokens(h.passage.text),v.tokens);
                 });
             }
             console.log(strategy,bm25?'BM25':'dense',scope,data.questions.length,'public top fives matched');

@@ -1,0 +1,30 @@
+{
+  "question": "Does a separate structural merge budget improve retrieval over the same traversal with only the chunk budget?",
+  "date": "2026-11-29",
+  "model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "tokenizer": "cl100k_base",
+  "maxPassageSize": 512,
+  "configurations": [
+    {"name": "blocks256-cap256", "strategy": "blocks", "maxChunkSize": 256, "maxStructuralMergeSize": 256},
+    {"name": "blocks256-single", "strategy": "blocks", "maxChunkSize": 256, "maxStructuralMergeSize": null},
+    {"name": "blocks384-cap256", "strategy": "blocks", "maxChunkSize": 384, "maxStructuralMergeSize": 256},
+    {"name": "blocks384-single", "strategy": "blocks", "maxChunkSize": 384, "maxStructuralMergeSize": null},
+    {"name": "blocks512-cap256", "strategy": "blocks", "maxChunkSize": 512, "maxStructuralMergeSize": 256},
+    {"name": "blocks512-single", "strategy": "blocks", "maxChunkSize": 512, "maxStructuralMergeSize": null},
+    {"name": "semantic512-cap256", "strategy": "semantic", "maxChunkSize": 512, "maxStructuralMergeSize": 256},
+    {"name": "semantic512-single", "strategy": "semantic", "maxChunkSize": 512, "maxStructuralMergeSize": null}
+  ],
+  "singleBudget": "null means Infinity: no additional structural cap; the chunk and passage ceilings still apply. Semantic retains its existing blocks256 companion layout.",
+  "fixed": {"similarityThreshold": 0.15, "semanticJoinParagraphs": true, "neighbors": 1, "limit": 5, "distinct": true},
+  "primary": "Matched-budget comparisons with rerank:false, using identical ranking rules within each strategy; blocks256 is the negative control.",
+  "secondary": "Repeat with the current default rerank:true and queryText. Semantic uses its unchanged default paragraph, neighbor and enclosing-section scoring.",
+  "folds": ["development", "confirmation", "fresh", "holdout", "replication"],
+  "pools": "Preserve the existing per-document or collection pools. Also search each complete fold together except development and confirmation.",
+  "selection": "Select a single-budget blocks size on development only: maximize the mean of domain-macro complete1 and complete5, with sizes within 0.15 percentage points tied; prefer the smaller size. Freeze before reading validation scores. Report every matched pair regardless of selection.",
+  "metrics": ["complete1", "complete5", "firstEvidenceF1", "firstTokens", "fiveTokens"],
+  "grading": "Use canonical source citations and non-whitespace UTF-16 positions. Complete5 requires the union of five passages to cover every position of any one accepted reference alternative. Honor accepted alternativeSources; do not mix unrelated alternatives.",
+  "aggregation": "Average questions within domain, then domains equally. Report each pool separately; original-pool validation also pooled by domain across confirmation, fresh, holdout and replication, counting each distinct question once.",
+  "uncertainty": "Paired 95% source-cluster bootstrap intervals, resampling sources within domain, 2000 replicates, seed 20261129. Shared-pool cases remain correlated with original-pool cases and are never combined with them.",
+  "limits": "These are reused benchmark splits, not new blind data. One embedding model and token sizing; no claim about character limits, downstream answer generation or semantic purity of sections. The reader's separate passage budget stays fixed. No production behavior changes in this experiment."
+}

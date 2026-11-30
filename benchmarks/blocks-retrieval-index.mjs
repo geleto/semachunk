@@ -5,7 +5,7 @@ import {join} from 'node:path';
 import {gzipSync,gunzipSync} from 'node:zlib';
 import {chunk,search} from '../src/index.js';
 import {alignWhitespace,joinViews,sourceSpans} from '../src/citations.js';
-import {chunkContextParts,passageFits} from '../src/document.js';
+import {chunkPassageParts,passageFits} from '../src/document.js';
 import {parseTextTree} from '../src/sentences.js';
 import {canonicalMapper,sourceOptions} from './bounded-source.mjs';
 import {cache,sha256} from './corpora.mjs';
@@ -28,7 +28,7 @@ async function blocksDocument(source,headings,countTokens,embedBatch) {
         mapping:alignWhitespace((await parseTextTree(source.raw,{inputFormat:'html'},true)).view,source.source).citations
     } : await sourceOptions(source,headings,countTokens);
     const doc=await chunk(source.raw,{...setup.options,strategy:'blocks',sizeUnit:'tokens',countTokens,
-        maxChunkSize:coreLimit,maxStructuralSize:256,maxPassageSize:512,returnEmbedding:false,
+        maxChunkSize:coreLimit,maxStructuralMergeSize:256,maxPassageSize:512,returnEmbedding:false,
         index:Boolean(embedBatch),embedBatch});
     return {doc,canonical:canonicalMapper(setup.mapping)};
 }
@@ -59,9 +59,9 @@ async function build(key,i,source,fold,bank) {
     }
     const chunks=semachunkLayout(doc,doc,keyFor,addView,bank.countTokens,false), fits=passageFits(doc,bank.countTokens);
     chunks.forEach((c,j)=>{
-        const immediate=chunkContextParts(doc,j,1,fits);
+        const immediate=chunkPassageParts(doc,j,1,fits);
         c.near=[0,2].filter(side=>immediate[side]?.text).map(side=>j+side-1);
-        const wide=chunkContextParts(doc,j,1,fits,bank.countTokens);
+        const wide=chunkPassageParts(doc,j,1,fits,bank.countTokens);
         c.wide=addView(joinViews(wide.filter(p=>p?.text),'\n\n'));
     });
     const texts=[...keys.keys()], vectors=Array(texts.length);
@@ -147,7 +147,7 @@ async function verify(profile,bank) {
                 for (const {doc,qs} of group) for (const q of qs) {
                     assert.deepEqual(ref.questions[i].slice(1),[doc.sourceId,q.id]);
                     const hits=await search(docs,q.vector,{rerank:false});
-                    const cited=hits.map(h=>[h.sourceId,sourceSpans(h.context),bank.countTokens(h.context.text)]);
+                    const cited=hits.map(h=>[h.sourceId,sourceSpans(h.passage),bank.countTokens(h.passage.text)]);
                     assert.equal(sha256(JSON.stringify(cited)),hashes[i++],scope+' '+doc.sourceId+' '+q.id);
                 }
             }

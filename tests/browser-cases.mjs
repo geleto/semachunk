@@ -6,7 +6,7 @@ export async function exerciseChunker(chunk,createDocumentIndex,search) {
     });
     const index = await createDocumentIndex([document],embedBatch,{includeDocuments:true});
     const sized = await chunk('One. Two. Three.\n\nFour. Five.',{
-        sizeUnit:'tokens',countTokens:s=>s.length,maxChunkSize:18,maxStructuralSize:10,maxPassageSize:24,
+        sizeUnit:'tokens',countTokens:s=>s.length,maxChunkSize:18,maxPassageSize:24,
         index:true,embedBatch,returnEmbedding:false
     });
     const groups = await createDocumentIndex([sized],async ts=>ts.map(t=>[t.length,1]),{

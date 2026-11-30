@@ -1,6 +1,6 @@
 import { covers, sourceSpans } from './citations.js';
 import { createBM25Index, words } from './bm25.js';
-import { chunkContextParts, getChunkContext, passageFits } from './document.js';
+import { chunkPassageParts, getChunkPassage, passageFits } from './document.js';
 import { createBatchEmbedder } from './embeddings.js';
 import { vectorDirection } from './similarity.js';
 import { adjacentSentences, chunkSentences, sentenceGroups } from './sentence-groups.js';
@@ -149,7 +149,8 @@ async function compileIndex(documents, embed, provider, {
         const sectionKeys = new Map(sections.map(n=>[n.id,intern(n.text)]));
         const docKey = includeDocuments && doc.nodes[0].text ? intern(doc.nodes[0].text) : undefined;
         const fits = passageFits(doc,countTokens);
-        const fitsStructure = passageFits(doc,countTokens,doc.maxStructuralSize);
+        // Full-node lookups use the reading budget. Older snapshots may retain a tighter bound.
+        const fitsNode = passageFits(doc,countTokens,doc.maxStructuralMergeSize ?? doc.maxStructuralSize);
         function nodeEntry(node,key,oversized=false) {
             const signature = JSON.stringify([source,node.type,spans[node.id] ?? sourceSpans(node)]);
             const existing = occurrences.get(signature);
@@ -162,8 +163,8 @@ async function compileIndex(documents, embed, provider, {
             occurrences.set(signature,entry);
             nodeEntries.push(entry);
         }
-        for (const n of sections) nodeEntry(n,sectionKeys.get(n.id),!fitsStructure(n.text));
-        if (docKey !== undefined) nodeEntry(doc.nodes[0],docKey,!fitsStructure(doc.nodes[0].text));
+        for (const n of sections) nodeEntry(n,sectionKeys.get(n.id),!fitsNode(n.text));
+        if (docKey !== undefined) nodeEntry(doc.nodes[0],docKey,!fitsNode(doc.nodes[0].text));
         for (const chunk of doc.chunks) {
             if (!chunk.sizeLimitExceeded && !chunk.tokenLimitExceeded && chunk.text && !fits(chunk.text)) {
                 throw new RangeError('A core exceeds the passage budget. Rechunk the source before indexing it.');
@@ -190,7 +191,7 @@ async function compileIndex(documents, embed, provider, {
                 const node = doc.nodes[id];
                 if ((!details.has(node.type) && !sectionKeys.has(id)) || !node.text ||
                     covers(spans[id],chunkSpans) || !fits(node.text)) continue;
-                if (branchTypes.has(node.type) && !fitsStructure(node.text)) continue;
+                if (branchTypes.has(node.type) && !fitsNode(node.text)) continue;
                 const heading = node.type === 'paragraph' ? node.headingPath?.at(-1)?.trim() : undefined;
                 const childKey = intern(heading ? heading + '\n\n' + node.text : node.text);
                 children.push({node,key:childKey,upper:sectionKeys.has(id) && !details.has(node.type)});
@@ -210,7 +211,7 @@ async function compileIndex(documents, embed, provider, {
                 !covers(spans[n.id],spans[0]));
             let sides;
             if (combined && chunk.layout==='semantic') {
-                const parts = chunkContextParts(doc,chunkIndex,1,fits);
+                const parts = chunkPassageParts(doc,chunkIndex,1,fits);
                 const neighbors = [];
                 for (const side of [0,2]) {
                     const other = doc.chunks[chunkIndex+side-1];
@@ -221,7 +222,7 @@ async function compileIndex(documents, embed, provider, {
                 if (neighbors.some(neighbor=>neighbor!==key)) sides = {left:neighbors[0],right:neighbors.at(-1)};
             }
             entries.push({doc,documentIndex,chunkIndex,chunk,key,sides,children,docKey,
-                sectionKey:ancestor && sectionKeys.get(ancestor.id),contexts:[]});
+                sectionKey:ancestor && sectionKeys.get(ancestor.id),passages:[]});
         }
     }
     const keys = [...texts.keys()];
@@ -298,12 +299,12 @@ function passageOptions(options={}) {
 }
 
 function readingWindow(entry,neighbors,countTokens) {
-    if (!entry.contexts[neighbors]) {
-        const view = getChunkContext(entry.doc,entry.chunkIndex,{neighbors,countTokens});
+    if (!entry.passages[neighbors]) {
+        const view = getChunkPassage(entry.doc,entry.chunkIndex,{neighbors,countTokens});
         const spans = sourceSpans(view);
-        entry.contexts[neighbors] = {view,spans,length:size(spans)};
+        entry.passages[neighbors] = {view,spans,length:size(spans)};
     }
-    return entry.contexts[neighbors];
+    return entry.passages[neighbors];
 }
 
 function applyBM25(collection,indexes,ranking,neighbors,countTokens,terms) {
@@ -350,7 +351,7 @@ async function searchIndexes(indexes,query,embed,options,countTokens,collection)
             kept.set(source,prior);
         }
         hits.push({sourceId:e.doc.sourceId,documentIndex,chunkIndex:e.chunkIndex,score,
-            match:best?.node ?? e.chunk,chunk:e.chunk,context:shown.view});
+            match:best?.node ?? e.chunk,chunk:e.chunk,passage:shown.view});
         if (hits.length === limit) break;
     }
     return hits;
