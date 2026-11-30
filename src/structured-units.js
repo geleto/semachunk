@@ -4,6 +4,7 @@ import { lineChildren, sectionTree } from './hierarchy.js';
 
 const containers = new Set(['list', 'listItem', 'blockquote', 'footnoteDefinition', 'article', 'section']);
 const inlineAtoms = new Set(['inlineCode', 'link', 'linkReference', 'image', 'imageReference', 'footnoteReference']);
+const inlineFormatting = new Set(['emphasis', 'strong', 'delete']);
 const barriers = new Set(['yaml', 'definition', 'thematicBreak']);
 
 function omitted(node) {
@@ -72,11 +73,18 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, 
     }
 
     function sentences(node) {
-        const a = offset(node.position.start), b = offset(node.position.end), atoms = [], hardBreaks = [];
+        const a = offset(node.position.start), b = offset(node.position.end), atoms = [], hardBreaks = [], markers = [];
         function collect(child) {
             if (inlineAtoms.has(child.type)) atoms.push([offset(child.position.start), offset(child.position.end)]);
             else if (hierarchical && child.type === 'break') hardBreaks.push(offset(child.position.end));
             else if (child.children) {
+                let closing;
+                if (inlineFormatting.has(child.type)) {
+                    const start = offset(child.position.start), end = offset(child.position.end);
+                    const width = child.type === 'strong' || child.type === 'delete' && source.startsWith('~~',start) ? 2 : 1;
+                    markers.push({start,end:start+width,opening:true});
+                    closing = {start:end-width,end,opening:false};
+                }
                 const all = child.children;
                 for (let i = 0; i < all.length; i++) {
                     if (all[i].position) { collect(all[i]); continue; }
@@ -89,15 +97,40 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, 
                             offset(all[i + 1]?.position.start ?? child.position.end)]);
                     }
                 }
+                if (closing) markers.push(closing);
             }
         }
         collect(node);
+        // Formatting is transparent when finding sentences, but the returned
+        // slices and size checks still use the original Markdown. Keep closing
+        // markers with the preceding text and opening markers with the next text.
+        // Unlike links/code, a formatting wrapper may span several sentences.
+        let markerIndex = 0;
+        function* normalizedSentenceEnds(from, stop) {
+            const parts = [], gaps = [];
+            let cursor = from, removed = 0;
+            while (markerIndex < markers.length && markers[markerIndex].start < stop) {
+                const marker = markers[markerIndex++], width = marker.end-marker.start;
+                parts.push(source.slice(cursor,marker.start));
+                gaps.push({offset:marker.start-from-removed,width,opening:marker.opening});
+                cursor = marker.end;
+                removed += width;
+            }
+            parts.push(source.slice(cursor,stop));
+            let gap = 0, shift = 0;
+            for (const boundary of sentenceEnds(parts.join('').replace(/[\r\n]/g, ' '),locale)) {
+                while (gap < gaps.length && (gaps[gap].offset < boundary ||
+                        gaps[gap].offset === boundary && !gaps[gap].opening)) {
+                    shift += gaps[gap++].width;
+                }
+                yield from+boundary+shift;
+            }
+        }
         const spans = [];
         let start = a, from = a, atom = 0;
         hardBreaks.push(b);
         for (const stop of hardBreaks) {
-            for (const boundary of sentenceEnds(source.slice(from, stop).replace(/[\r\n]/g, ' '), locale)) {
-                const end = from + boundary;
+            for (const end of normalizedSentenceEnds(from,stop)) {
                 while (atom < atoms.length && atoms[atom][1] <= end) atom++;
                 if (atom < atoms.length && atoms[atom][0] < end) continue;
                 if (node.contentEnd !== undefined) {

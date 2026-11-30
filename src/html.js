@@ -6,9 +6,10 @@ const boundaries = new Set('address aside caption dd details dialog div dl dt fi
 const containers = new Map(Object.entries({article:'article',section:'section',blockquote:'blockquote',
     ol:'list',ul:'list',li:'listItem',table:'table',tr:'tableRow',th:'tableCell',td:'tableCell'}));
 
-// Normalize a DOM text run once. Inline elements retain ranges in the visible
-// string, so a sentence boundary inside a link label or inline code is protected.
-function inlineLeaf(type, runs, depth) {
+// Merge formatting-only inline runs before building the block hierarchy. Their
+// wrappers introduce no chunk boundary; explicit breaks and protected atoms do
+// retain separate ranges. Raw HTML citation ranges are collected independently.
+function mergeInlineRuns(type, runs, depth) {
     let value = '';
     const children = [];
     for (const run of runs) {
@@ -21,7 +22,9 @@ function inlineLeaf(type, runs, depth) {
         const start = value.length;
         value += text;
         const previous = children.at(-1);
-        if (run.atom && previous?.atom === run.atom) previous.end = value.length;
+        if (previous && !run.break && (run.atom ? previous.atom === run.atom : previous.type === 'text')) {
+            previous.end = value.length;
+        }
         else children.push({type:run.break ? 'break' : run.atom?.type ?? 'text',atom:run.atom,start,end:value.length});
     }
     if (type !== 'code') value = value.trimEnd();
@@ -34,7 +37,7 @@ function domBlocks(dom, locations) {
     const root = {type:'root',children:[]}, visible = [];
     let parent = root, mode = 'paragraph', depth, atom, header = false, runs = [];
     function flush() {
-        const leaf = inlineLeaf(mode,runs,depth);
+        const leaf = mergeInlineRuns(mode,runs,depth);
         if (leaf) parent.children.push(leaf);
         runs = [];
     }

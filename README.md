@@ -38,6 +38,8 @@ doc.chunks.map(c => c.text); // ['Heat the stock.', 'Add the rice. Stir gently.'
 | `html` | Visible text and authored structure with citations into the original markup. |
 | `json` | Records, objects, arrays and scalar values. Supports `blocks`. |
 
+Inline formatting is transparent to the chunk hierarchy. HTML formatting wrappers are combined into paragraph text; Markdown emphasis, bold and strikethrough markers stay with their text when sentences are split. Formatting can span several sentences without making them indivisible. Links and inline code keep their protected spans, and citations still address the original source. Block elements and explicit hard breaks supply structure independently of newlines used to format the source file.
+
 ### Size limits
 
 All limits use `sizeUnit: 'characters'` by default. For tokens, pass `sizeUnit: 'tokens'` and the embedding model's synchronous `countTokens` function.

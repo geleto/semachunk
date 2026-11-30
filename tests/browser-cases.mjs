@@ -21,6 +21,11 @@ export async function exerciseChunker(chunk,createDocumentIndex,search) {
         html: await chunk('<h2>A &amp; B</h2><p>One <em>paragraph</em>.</p>', {
             format: 'html', strategy: 'blocks'
         }),
+        inlineHtml: await chunk('<p><span><strong>First.</strong></span><br><em>Second.</em></p><p>Third.</p>', {
+            format:'html',maxChunkSize:1
+        }),
+        inlineMarkdown: await chunk('**First.** *Second.* ~~Third.~~',{format:'markdown',
+            strategy:'semantic',sizeUnit:'tokens',maxChunkSize:12,countTokens:s=>s.length,embedBatch,returnEmbedding:false}),
         htmlStructure: await chunk('<section><h2>Mass</h2><table><tr><th>Fruit</th><th>Weight</th></tr>' +
             '<tr><td>Lime</td><td>130 g</td></tr><tr><td>Pear</td><td>200 g</td></tr></table>' +
             '<pre>  x &lt; y\n    z</pre></section>',{

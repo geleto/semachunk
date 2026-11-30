@@ -10,7 +10,7 @@ The standalone `blocks` study compares section scoring, adjacent-chunk vectors a
 
 The [structural merge budget comparison](results/2026-11-29-structural-merge-budget.md) tests the same traversal with `maxStructuralMergeSize: 256` and with `Infinity`, at matched chunk budgets. It runs both `rerank: false` and the default retrieval behavior at the time. The [protocol](structural-merge-budget-protocol.json) fixes the configurations, evidence metrics and development selection rule. It reuses the frozen question vectors and corpora under `.cache/passage-reranking/corpus`, plus earlier embedding caches. Python requires NumPy; this workspace already has it in `.cache/semantic-python/Scripts/python.exe`.
 
-The separate structural budget was removed on November 30. These studies and earlier scripts that set `maxStructuralMergeSize` retain their historical settings. Before replaying them, prepare a **separate checkout** of this revision and restore the measured runtime with the [replay patch](baselines/2026-11-30-separate-merge-budget.patch):
+The separate structural budget was removed on November 30. These studies and earlier scripts that set `maxStructuralMergeSize` retain their historical settings. Before replaying them, prepare a **separate checkout** at commit `44e5346` and restore the measured runtime with the [replay patch](baselines/2026-11-30-separate-merge-budget.patch):
 
 ```sh
 git -c core.autocrlf=false apply --ignore-space-change benchmarks/baselines/2026-11-30-separate-merge-budget.patch

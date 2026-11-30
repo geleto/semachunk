@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import {splitPassages} from '../src/passages.js';
+import {chunk} from '../src/index.js';
 
 const options = { inputFormat: 'markdown', chunkingStrategy: 'pack', returnEmbedding: false };
 const length = text => [...text].length;
@@ -27,6 +28,50 @@ async function chunks(source, extra = {}) {
 function original(source, output) {
     return output.flatMap(c => c.sourceRanges.map(r => source.slice(r.start, r.end))).join('');
 }
+
+test('inline formatting keeps its markers with the text when structural chunks split or merge',async()=>{
+    const expected=['**First.** ','*Second.* ','~~Third.~~'], source=expected.join('');
+    for (const strategy of ['blocks','semantic','pack']) {
+        for (const sizeUnit of ['characters','tokens']) {
+            const settings={format:'markdown',strategy,sizeUnit,countTokens:s=>s.length,
+                embedBatch:async ts=>ts.map(()=>[1]),returnEmbedding:false};
+            for (const maxChunkSize of [12,100]) {
+                const doc=await chunk(source,{...settings,maxChunkSize});
+                const layout=doc.chunks.filter(c=>c.layout===strategy);
+                assert.deepEqual(layout.map(c=>c.text),maxChunkSize===12?expected:[source]);
+                assert.deepEqual(doc.nodes.filter(n=>n.type==='sentence').map(n=>n.text),expected.map(s=>s.trim()));
+                for (const c of layout) {
+                    assert.ok(c.text.length<=maxChunkSize);
+                    for (const r of c.citations) assert.equal(source.slice(r.start,r.end),c.text.slice(r.outputStart,r.outputEnd));
+                }
+            }
+        }
+    }
+});
+
+test('transparent Markdown formatting preserves sentence boundaries, abbreviations, wraps and protected atoms',async()=>{
+    const cases=[
+        ['***First. ','Second.*** ','~~Third.~~'],
+        ['Ask **Dr.** Smith. ','Next.'],
+        ['A **bold\r\nphrase** continues. ','Next.'],
+        ['**First**  \n','*second*'],
+        ['**[First. Second.](url)**. ','Next.'],
+        ['*`First. Second.`*. ','Next.'],
+        ['~First.~ ','__Second.__'],
+        ['**一。**','_二。_'],
+        ['**🌍 First.** ','*Second.*'],
+        ['**Same.** ','**Same.**'],
+        ['Escaped \\*words\\*. ','Next.'],
+    ];
+    for (const expected of cases) {
+        const source=expected.join('');
+        const rows=await chunks(source,{chunkingStrategy:'blocks',maxChunkSize:1});
+        assert.deepEqual(rows.map(c=>c.text),expected,source);
+        assert.equal(original(source,rows),source);
+    }
+    const filtered=await chunks('**123.** Keep.',{chunkingStrategy:'blocks',maxChunkSize:1,excludeNonLetterSentences:true});
+    assert.deepEqual(filtered.map(c=>c.text),['Keep.']);
+});
 
 test('explicit Markdown strategies keep their distinct boundaries at different sizes', async () => {
     const source = 'Alpha\n\nBeta\n\nOther';

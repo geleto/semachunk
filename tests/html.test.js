@@ -7,6 +7,42 @@ const countTokens = text => words(text).length;
 const topics = texts => texts.map(t => [/key|token/i.test(t) ? 1 : 0, /plant|crop/i.test(t) ? 1 : 0, .1]);
 const shape = d => d.nodes.map(n => [n.type,n.parentId,n.headingPath,n.introducedBy]);
 
+test('inline formatting is transparent to merging and splitting while citations keep their HTML occurrences',async()=>{
+    const plain='<p>First &amp; second. Third. Fourth.</p>';
+    const decorated='<p><span><strong>Fi</strong>rst</span> &amp; <em>second.</em>\n' +
+        '<span><i>Third.</i></span> <s>Fourth.</s></p>';
+    for (const strategy of ['blocks','semantic','pack']) {
+        for (const sizeUnit of ['characters','tokens']) {
+            for (const maxChunkSize of [20,100]) {
+                const options={format:'html',strategy,sizeUnit,countTokens:s=>s.length,maxChunkSize,
+                    embedBatch:async ts=>ts.map(()=>[1]),returnEmbedding:false};
+                const a=await chunk(plain,options), b=await chunk(decorated,options);
+                assert.deepEqual(b.chunks.map(c=>c.text),a.chunks.map(c=>c.text));
+                assert.deepEqual(shape(b),shape(a));
+                for (const c of b.chunks) {
+                    for (const r of c.citations) {
+                        const raw=decorated.slice(r.start,r.end).replaceAll('&amp;','&').replace(/\s+/gu,' ');
+                        assert.equal(c.text.slice(r.outputStart,r.outputEnd),raw);
+                    }
+                }
+            }
+        }
+    }
+});
+
+test('minified blocks and inline hard breaks retain structure through formatting wrappers',async()=>{
+    const source='<p><strong>First.</strong><br><span>Second.</span></p><p><em>Third.</em></p>';
+    const doc=await chunk(source,{format:'html',maxChunkSize:1});
+    assert.deepEqual(doc.chunks.map(c=>c.text),['First.','Second.','Third.']);
+    assert.deepEqual(doc.nodes.filter(n=>n.type==='paragraph').map(n=>n.text),['First. Second.','Third.']);
+    for (const tag of ['a href="/guide"','code']) {
+        const name=tag.split(' ')[0];
+        const protectedInput=`<p>Lead. <${tag}><strong>Keys.</strong> <span>Crops.</span></${name}> Tail.</p>`;
+        const protectedDoc=await chunk(protectedInput,{format:'html',maxChunkSize:1});
+        assert.deepEqual(protectedDoc.chunks.map(c=>c.text),['Lead.','Keys. Crops.','Tail.']);
+    }
+});
+
 test('HTML and Markdown build the same authored outline through presentational wrappers',async()=>{
     const markdown = '## Guide\n\n### Keys\n\nRotate keys.\n\n- Issue one.\n  - Store it.\n\n> Keep a copy.\n\n' +
         '| Name | Value |\n| --- | --- |\n| Type | Token |\n\n```\nkey = 1\n```\n\n### Crops\n\nPlant barley.';
