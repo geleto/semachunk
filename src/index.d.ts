@@ -114,6 +114,8 @@ export type ChunkOptions<V extends Embedding = number[], F extends DocumentForma
     sourceId?: string;
     /** Size target in sizeUnit. Structural layouts merge and split at this target; semantic uses it only to limit new merges. */
     maxChunkSize?: number;
+    /** Maximum parsed sentence size in sizeUnit, excluding surrounding whitespace. Default 512; Infinity disables subdivision. */
+    maxSentenceSize?: number;
     /** Expansion target for the core plus neighboring context. Larger cores are returned whole without neighbors. Never changes chunk construction. */
     maxPassageSize?: number;
     sectionRanges?: readonly {start:number, end:number, headingPath?:readonly string[]}[];

@@ -48,6 +48,7 @@ All limits use `sizeUnit: 'characters'` by default. For tokens, pass `sizeUnit: 
 | --- | --- | --- |
 | `maxChunkSize`, `blocks` / `pack` | 500 for plain text or 1,024 for structured formats | 256 |
 | `maxChunkSize`, `semantic` | 2,048 | 512 |
+| `maxSentenceSize` | 512 | 512 |
 | `maxPassageSize` | 2,048 | 512 |
 
 For `blocks`, `maxChunkSize` is the shared budget for **structural merging** and **structural splitting**: keep fitting blocks whole, combine eligible whole siblings while they fit, and descend into oversized original blocks to split them. These operations are interleaved in one traversal. An accepted merge is never split again. Structure can leave chunks smaller than the target; indivisible leaves may exceed the soft character target.
@@ -57,6 +58,10 @@ In `semantic` mode, `maxChunkSize` limits **structural merging** and joins acros
 `maxPassageSize` controls passage expansion: add neighboring context while the core plus context fits this target. A larger core remains searchable and is returned whole, without added neighbors. Selecting a subset of a large core is not currently implemented. Changing this option never changes chunk merging, splitting or their default targets. It also limits ordinary structural-node lookups and introductions. An indivisible structural fragment or prefix that exceeds its **chunk token budget** is flagged with `tokenLimitExceeded` and skipped by the search index; exceeding the passage target does not flag a core.
 
 The separate `maxStructuralMergeSize` option (formerly `maxStructuralSize`) has been removed. Set `maxChunkSize` and remove the retired option; passing either old name raises an error. Older saved documents remain readable and retain their saved node-lookup and introduction limits. Regenerating them with the new API can produce larger merged groups where the old structural cap was lower than the chunk target.
+
+`maxSentenceSize` subdivides long prose sentences before chunk construction. It uses `sizeUnit`, with a default of **512**; pass `Infinity` to disable it. For each oversized sentence, the parser looks backward within the budget for punctuation, including `:`, `;`, quotes, commas, hyphens and other Unicode punctuation. If none fits, it uses whitespace; if there is no usable whitespace, it cuts directly. Punctuation stays with the preceding piece. Surrounding whitespace does not count toward this sentence budget.
+
+Sentence pieces remain eligible for ordinary chunk merging, so chunks can exceed `maxSentenceSize`. The setting applies where plain text, Markdown and HTML prose is segmented into sentences; it is not a limit on every structural block, JSON value, delimited record or embedding input. Fitting Markdown links and inline code stay intact; oversized ones can be subdivided. Unicode code points are never cut in half, so one indivisible code point may exceed a very small character or token limit. Source citations are retained, and rejoining pieces cut inside a word does not insert spaces.
 
 ## Chunking strategies
 
@@ -229,7 +234,7 @@ Store the document ID, text and citations with external vector records so a retr
 | Option | Default | Description |
 | --- | --- | --- |
 | `locale` | `'en'` | Language tag for sentence segmentation, including long JSON strings. |
-| `excludeNonLetterSentences` | `false` | Skip sentences containing no Unicode letters in text, HTML and Markdown. Applies when parsing sentences. JSON and delimited records reject this option when enabled. |
+| `excludeNonLetterSentences` | `false` | Skip sentences containing no Unicode letters in text, HTML and Markdown. Filtering considers each original sentence before size subdivision, preserving numeric fragments of kept sentences. JSON and delimited records reject this option when enabled. |
 | `returnEmbedding` | `true` with a callback, otherwise `false` | Include a vector for each output chunk without a chunk-overflow flag, including semantic cores above the merge or passage target. |
 | `index` | `false` | Store the vectors used by `search` on the returned document. Requires `embedBatch`. |
 | `maxEmbeddingBatchSize` | `Infinity` | Maximum distinct texts per provider request. Use a positive integer to set a limit. |

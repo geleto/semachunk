@@ -4,6 +4,7 @@ import { chunkDelimited, packSentences } from './packing.js';
 import { DEFAULT_CONFIG } from '../config.js';
 import { tokenBudget } from './token-limit.js';
 import { sliceView } from './citations.js';
+import { sentenceSizeLimit } from './sentence-limit.js';
 
 export function defaultCharacterTarget(format) {
 	if (format === 'json') return DEFAULT_CONFIG.JSON_MAX_CHUNK_SIZE;
@@ -46,6 +47,7 @@ export async function splitPassages(text, embedBatchCallback, options, capture) 
 	if (typeof text !== 'string') {
 		throw new TypeError('Input must be a string');
 	}
+	const sentenceLimit = sentenceSizeLimit(options ?? {});
 	validateStrategy(strategy, inputFormat, chunkOverlap);
 	const usesSimilarity = strategy === 'semantic';
 	for (const [name, value] of Object.entries({ similarityThreshold, combineChunksSimilarityThreshold })) {
@@ -80,7 +82,7 @@ export async function splitPassages(text, embedBatchCallback, options, capture) 
 	const fitsOverlap = chunkOverlap > 0 && (maxChunkTokens === Infinity
 		? text => text.length <= chunkOverlap : tokenBudget(chunkOverlap, countTokens, ''));
 	const parsing = {
-		strategy, fits, locale, excludeNonLetterSentences, maxChunkSize,
+		strategy, fits, locale, excludeNonLetterSentences, maxChunkSize, sentenceLimit,
 		joinParagraphs:options?.joinParagraphs, combineChunksSimilarityThreshold,
 		calibrate: mergeThresholdMode === 'document' && options?.combineChunksSimilarityThreshold === undefined
 	};
@@ -119,7 +121,7 @@ export async function splitPassages(text, embedBatchCallback, options, capture) 
 		if (strategy === 'pack') {
 			if (capture) capture.chunks = [];
 			chunks = packSentences(chunks, maxChunkSize, fits, fitsOverlap,
-				flat && ((a,b)=>capture.chunks.push(sliceView(flat,a,b))));
+				flat && ((a,b)=>capture.chunks.push(sliceView(flat,a,b))),sentenceLimit);
 		}
 		output = capture?.chunks ?? chunks.map(text => ({ text }));
 	}

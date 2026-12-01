@@ -26,6 +26,11 @@ export async function exerciseChunker(chunk,createDocumentIndex,search) {
         throw new Error('Large semantic core was not searchable intact');
     }
     return {
+        sentencePunctuation:await chunk('alpha: beta gamma delta epsilon',{...sentences,maxSentenceSize:20}),
+        sentenceUnicode:await chunk('ab\ud83c\udf0dcdefghij',{maxChunkSize:8,maxSentenceSize:3}),
+        sentenceMarkdown:await chunk('**alpha: beta gamma delta epsilon**',{format:'markdown',maxChunkSize:0,maxSentenceSize:20}),
+        sentenceTokens:await chunk('alpha, beta gamma delta epsilon zeta',{sizeUnit:'tokens',countTokens:s=>s.trim().split(/\s+/u).length,
+            maxChunkSize:Infinity,maxSentenceSize:3}),
         largeCore, largeCoreHits,
         document, search:await search(document,'second'), sections:await index.searchNodes('first'),
         collection:await search(JSON.parse(JSON.stringify([document,sized])),[6,1],{countTokens:s=>s.length}),

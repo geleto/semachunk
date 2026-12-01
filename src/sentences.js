@@ -3,7 +3,8 @@ import { collapseRuns } from './offsets.js';
 import { lineChildren, sectionTree } from './hierarchy.js';
 import { chunkHierarchy } from './semantic.js';
 import { splitSpans } from './token-limit.js';
-import { alignWhitespace, literal, sliceView } from './citations.js';
+import { sentenceSizeLimit, sentenceSpans } from './sentence-limit.js';
+import { alignWhitespace, joinViews, literal, sliceView } from './citations.js';
 
 // A single newline often wraps prose. Blank lines, explicit headings and new
 // list items start units of their own; continuation lines stay with their item.
@@ -72,7 +73,7 @@ function splitSentences(text, locale, excludeNonLetterSentences) {
     return sentences;
 }
 
-function textHierarchy(blocks, locale, filter) {
+function textHierarchy(blocks, locale, filter, sentenceLimit) {
     const parts = [];
     let position = 0;
     function children(node) {
@@ -81,10 +82,13 @@ function textHierarchy(blocks, locale, filter) {
         const sentences = [];
         let from = 0;
         for (const to of sentenceEnds(marked, locale)) {
-            const raw = node.lines.slice(from, to), text = raw.trim();
-            const start = node.start + to - raw.trimStart().length;
-            if (text) sentences.push({ start, end: start + text.length, endsLine: raw.endsWith('\n'),
-                skip: filter && !/\p{L}/u.test(text) });
+            const skip = filter && !/\p{L}/u.test(node.lines.slice(from,to));
+            for (const [a,b] of sentenceSpans(node.lines,from,to,sentenceLimit)) {
+                const raw = node.lines.slice(a,b), text = raw.trim();
+                const start = node.start + b - raw.trimStart().length;
+                if (text) sentences.push({ start, end: start + text.length, endsLine: raw.endsWith('\n'),
+                    skip });
+            }
             from = to;
         }
         return lineChildren(sentences);
@@ -153,7 +157,8 @@ export async function parseTextTree(text, options, locate = false) {
     for (const body of textBlocks(text, '\n')) {
         blocks.push({text:body,depth:/^(#{1,6})\s/u.exec(body)?.[1].length});
     }
-    const { source, roots, children } = textHierarchy(blocks, locale, excludeNonLetterSentences);
+    const limit = 'sentenceLimit' in options ? options.sentenceLimit : sentenceSizeLimit(options);
+    const { source, roots, children } = textHierarchy(blocks, locale, excludeNonLetterSentences,limit);
     const splitLeaf = node => splitTextLeaf(source,node,fits);
     return { source, roots, children, splitLeaf, view: locate ? alignWhitespace(literal(text), source) : undefined };
 }

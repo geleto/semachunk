@@ -9,7 +9,7 @@ const md = await chunk('# One\n\nTwo.',{format:'markdown',strategy:'semantic',em
 const explicit = await chunk<Float32Array>('# One',{format:'markdown',embedBatch:embed});
 const json = await chunk('[1]',{format:'json',sizeUnit:'tokens',countTokens:s=>s.length});
 const html = await chunk('<p>Text</p>',{format:'html'});
-const typed:ChunkOptions = {sectionRanges:[{start:0,end:4}],strategy:'blocks',separator:undefined,maxChunkSize:256};
+const typed:ChunkOptions = {sectionRanges:[{start:0,end:4}],strategy:'blocks',separator:undefined,maxChunkSize:256,maxSentenceSize:512};
 const dynamic = await chunk('One.',typed);
 type Inference = [
     Assert<Equal<typeof plain,ChunkedDocument<number[],'text'>>>,
@@ -54,6 +54,8 @@ void chunk('One.',{index:true});
 void search(prepared.chunks,[1]);
 // @ts-expect-error Token sizing requires its tokenizer.
 void chunk('One.',{sizeUnit:'tokens'});
+// @ts-expect-error Sentence sizes use the same numeric budget type as chunk sizes.
+void chunk('One.',{maxSentenceSize:'512'});
 // @ts-expect-error Structural merging and splitting share maxChunkSize.
 void chunk('One.',{maxStructuralMergeSize:256});
 // @ts-expect-error The earlier structural option is also retired.

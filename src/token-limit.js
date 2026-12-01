@@ -120,8 +120,8 @@ export function sentenceTokenLimit(sentences, withinBudget) {
 }
 
 export function createJoinCheck(maxChunkSize, tokenLimit) {
-    const fitsLength = (left, right) => left.length + 1 + right.length <= maxChunkSize;
+    const fitsLength = (left, right, separator = ' ') => left.length + separator.length + right.length <= maxChunkSize;
     if (!tokenLimit) return fitsLength;
-    return (left, right) => fitsLength(left, right) &&
-        !tokenLimit.oversized.has(left) && !tokenLimit.oversized.has(right) && tokenLimit.fits(left + ' ' + right);
+    return (left, right, separator = ' ') => fitsLength(left, right,separator) &&
+        !tokenLimit.oversized.has(left) && !tokenLimit.oversized.has(right) && tokenLimit.fits(left + separator + right);
 }

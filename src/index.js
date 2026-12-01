@@ -52,7 +52,7 @@ export async function chunk(text, options = {}) {
         const limit = layout === 'blocks' && strategy === 'semantic' ? Math.min(blockTarget,target) : target;
         const sizing = sizeUnit === 'tokens' ? {maxChunkSize:Infinity,maxChunkTokens:limit,countTokens} :
             {maxChunkSize:limit};
-        const passages = await splitPassages(text,embedBatch,{...rest,...sizing,logging:rest.logging && !nodes,
+        const passages = await splitPassages(text,embedBatch,{...rest,...sizing,sizeUnit,logging:rest.logging && !nodes,
             inputFormat:format,chunkingStrategy:layout,joinParagraphs:layout === 'semantic' && joinParagraphs,returnEmbedding:false},capture);
         for (const c of passages) {
             c.layout = layout;

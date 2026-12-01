@@ -1,5 +1,6 @@
 import { createJoinCheck, sentenceTokenLimit, splitSpans } from './token-limit.js';
 import { collapseRuns } from './offsets.js';
+import { sentenceSpans } from './sentence-limit.js';
 
 // The inclusive endpoints refer to original units. Each new chunk must take
 // at least one new unit, even if the requested overlap fills the previous chunk.
@@ -16,14 +17,30 @@ export function* packedRanges(count, canAppend, fitsOverlap) {
     if (first < count) yield [first, count - 1];
 }
 
-export function packSentences(sentences, maxChunkSize, fits, fitsOverlap, record) {
-    const limit = sentenceTokenLimit(sentences, fits);
-    const canJoin = createJoinCheck(maxChunkSize, limit);
-    const source = sentences.join(' '), starts = [0];
-    for (const sentence of sentences) starts.push(starts.at(-1) + sentence.length + 1);
-    const span = (first, last) => source.slice(starts[first], starts[last + 1] - 1);
-    const ranges = packedRanges(sentences.length,
-        (first, next) => canJoin(span(first, next - 1), sentences[next]),
+export function packSentences(sentences, maxChunkSize, fits, fitsOverlap, record, sentenceLimit) {
+    const source = sentences.join(' '), spans=[];
+    let position=0;
+    for (const sentence of sentences) {
+        for (const [a,b] of sentenceSpans(source,position,position+sentence.length,sentenceLimit)) {
+            const raw=source.slice(a,b), text=raw.trim();
+            if (text) {
+                const start=a+raw.length-raw.trimStart().length;
+                spans.push([start,start+text.length]);
+            }
+        }
+        position+=sentence.length+1;
+    }
+    if (!spans.length) return [];
+    const bodies=spans.map(([a,b])=>source.slice(a,b));
+    const limit = sentenceTokenLimit(bodies, fits);
+    const canJoin = createJoinCheck(maxChunkSize,limit);
+    const span = (first, last) => source.slice(spans[first][0], spans[last][1]);
+    const ranges = packedRanges(spans.length,
+        (first, next) => {
+            // A forced cut can be inside a word. Rejoin using the original gap,
+            // rather than inserting the space used between natural sentences.
+            return canJoin(span(first,next-1),bodies[next],source.slice(spans[next-1][1],spans[next][0]));
+        },
         fitsOverlap && ((first, last) => fitsOverlap(span(first, last))));
     const chunks = [];
     for (const [first,last] of ranges) {
@@ -33,7 +50,7 @@ export function packSentences(sentences, maxChunkSize, fits, fitsOverlap, record
             chunks.push(part);
             if (record) {
                 const start = body.indexOf(part,offset);
-                record(starts[first]+start,starts[first]+start+part.length);
+                record(spans[first][0]+start,spans[first][0]+start+part.length);
                 offset = start+part.length;
             }
         }

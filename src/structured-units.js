@@ -1,6 +1,7 @@
 import { splitSpans } from './token-limit.js';
 import { sentenceEnds, sentenceLocale } from './sentences.js';
 import { lineChildren, sectionTree } from './hierarchy.js';
+import { sentenceSizeLimit, sentenceSpans } from './sentence-limit.js';
 
 const containers = new Set(['list', 'listItem', 'blockquote', 'footnoteDefinition', 'article', 'section']);
 const inlineAtoms = new Set(['inlineCode', 'link', 'linkReference', 'image', 'imageReference', 'footnoteReference']);
@@ -47,7 +48,9 @@ export function structuredResult(source, unit) {
     return { text: structuredText(source, unit), sectionId: unit.sectionId, headingPath: [...unit.headingPath], sourceRanges };
 }
 
-export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, excludeNonLetterSentences }, root, hierarchical, bom = 0, inherited = {}) {
+export function readStructuredUnits(source, options, root, hierarchical, bom = 0, inherited = {}) {
+    let {maxChunkSize = 500, fits, locale, excludeNonLetterSentences} = options;
+    const sentenceLimit = 'sentenceLimit' in options ? options.sentenceLimit : sentenceSizeLimit(options);
     locale = sentenceLocale(locale);
     const offset = p => bom + p.offset;
     const lineStart = node => offset(node.position.start) + 1 - node.position.start.column;
@@ -142,7 +145,18 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, 
             }
             from = stop;
         }
-        return { spans, atoms };
+        const protectedSpans=[...atoms,...markers.map(m=>[m.start,m.end])].sort((a,b)=>a[0]-b[0]);
+        const skipped=new Set();
+        const bounded=spans.flatMap(([a,b])=>{
+            const parts=sentenceSpans(source,a,b,sentenceLimit,protectedSpans);
+            // Filtering concerns the original sentence. A forced numeric or
+            // punctuation-only fragment must not disappear from otherwise kept prose.
+            if (excludeNonLetterSentences && !/\p{L}/u.test(source.slice(a,b))) {
+                for (const [start] of parts) skipped.add(start);
+            }
+            return parts;
+        });
+        return {spans:bounded, atoms, skipped};
     }
 
     // A fitting container can stay verbatim unless it contains something we
@@ -154,7 +168,7 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, 
         if (node.type === 'paragraph' && excludeNonLetterSentences) {
             const parsed = prose.get(node) ?? sentences(node);
             prose.set(node, parsed);
-            if (parsed.spans.some(([a, b]) => !/\p{L}/u.test(source.slice(a, b)))) descend.add(node);
+            if (parsed.skipped.size) descend.add(node);
         }
         if (containers.has(node.type)) {
             for (const child of node.children) {
@@ -271,10 +285,10 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, 
         } else if (node.type === 'table') yield* table(node, start, end);
         else if (node.type === 'code') yield* code(node, start, end);
         else if (node.type === 'paragraph') {
-            const { spans, atoms } = prose.get(node) ?? sentences(node);
+            const { spans, atoms, skipped } = prose.get(node) ?? sentences(node);
             const prefix = continuation(node);
             for (const [i, [a, b]] of spans.entries()) {
-                if (excludeNonLetterSentences && !/\p{L}/u.test(source.slice(a, b))) { run++; continue; }
+                if (skipped.has(a)) { run++; continue; }
                 yield* leaf(i ? a : start, i + 1 < spans.length ? b : end, 'prose', prefix, atoms, start);
             }
         } else yield* leaf(start, end, kind, continuation(node));
@@ -337,7 +351,7 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, 
             if (node.contentEnd !== undefined && headedContainers.has(node)) {
                 // Packing also needs the local outline now that semantic HTML
                 // containers remain intact. Keep its heading and omission cuts.
-                const nested = readStructuredUnits(source,{maxChunkSize,fits,locale,excludeNonLetterSentences},node,false,bom,
+                const nested = readStructuredUnits(source,{maxChunkSize,fits,locale,excludeNonLetterSentences,sentenceLimit},node,false,bom,
                     {headingPath,sectionId,leading:pending});
                 for (const unit of nested) units.push({...unit,run:run+unit.run});
                 run += (nested.at(-1)?.run ?? 0)+1;
@@ -358,18 +372,18 @@ export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, 
         if (containers.has(node.type)) {
             // Outline headings inside their real container. Cache the children so
             // document metadata and both chunk layouts share identical ownership.
-            const tree = readStructuredUnits(source,{maxChunkSize,fits,locale,excludeNonLetterSentences},node,true,bom,
+            const tree = readStructuredUnits(source,{maxChunkSize,fits,locale,excludeNonLetterSentences,sentenceLimit},node,true,bom,
                 {headingPath,sectionId,leading:entry.leading});
             return entry.children = tree.roots;
         }
         // A split inside a quote or list paragraph may need generated continuation markers.
         // Its leaf renderer measures those markers together with the source text.
         if (node.type !== 'paragraph' || node.prefixedContainer || continuation(node)) return;
-        const { spans, atoms } = prose.get(node) ?? sentences(node);
+        const { spans, atoms, skipped } = prose.get(node) ?? sentences(node);
         return lineChildren(spans.map(([a, b], i) => ({
             start: i ? a : start, end: i + 1 === spans.length ? end : b, headingPath, sectionId, kind: 'prose', atoms,
             leading: i ? undefined : entry.leading, endsLine: /[\r\n][^\S\r\n]*$/u.test(source.slice(a, b)),
-            skip: excludeNonLetterSentences && !/\p{L}/u.test(source.slice(a, b))
+            skip: skipped.has(a)
         })));
     }
     function* splitLeaf(entry) {
