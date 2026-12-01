@@ -61,7 +61,9 @@ export async function layout(doc,name,limit,encoder) {
             } else rows = projectPlain(doc.source,rows);
         }
     }
-    const indexable = rows.filter(r=>count(r.text)<=limit);
+    // Live semantic layouts use this limit for merging, not for rejecting cores.
+    // Replaying historical capped studies requires their recorded source revision.
+    const indexable = ['semantic','semantic-blocks'].includes(strategy) ? rows : rows.filter(r=>count(r.text)<=limit);
     return {rows:indexable,over:rows.length-indexable.length,calls,inputTokens,moved};
 }
 

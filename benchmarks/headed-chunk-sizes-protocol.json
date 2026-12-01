@@ -1,0 +1,33 @@
+{
+  "question": "Do larger chunk targets improve blocks or semantic retrieval after authored merge scopes?",
+  "date": "2026-11-30",
+  "model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "tokenizer": "cl100k_base",
+  "runtimeStudy": "headed-scopes",
+  "runtimeArm": "scoped",
+  "implementationHash": "a81f43fd4fb0fe1aa820678e55037d5b3889284219539676163837dd85f4a761",
+  "arms": {"scoped": "Final authored-scope implementation, unchanged from the preceding study."},
+  "maxPassageSize": 1024,
+  "reuseStudy": "headed-scopes",
+  "configurations": [
+    {"name":"blocks512-read512","strategy":"blocks","maxChunkSize":512,"maxPassageSize":512,"arm":"scoped","reuse":"blocks512-scoped"},
+    {"name":"blocks512-read1024","strategy":"blocks","maxChunkSize":512,"maxPassageSize":1024,"arm":"scoped"},
+    {"name":"blocks768-read1024","strategy":"blocks","maxChunkSize":768,"maxPassageSize":1024,"arm":"scoped"},
+    {"name":"blocks1024-read1024","strategy":"blocks","maxChunkSize":1024,"maxPassageSize":1024,"arm":"scoped"},
+    {"name":"semantic512-read512","strategy":"semantic","maxChunkSize":512,"maxPassageSize":512,"arm":"scoped","reuse":"semantic512-scoped"},
+    {"name":"semantic512-read1024","strategy":"semantic","maxChunkSize":512,"maxPassageSize":1024,"arm":"scoped"},
+    {"name":"semantic768-read1024","strategy":"semantic","maxChunkSize":768,"maxPassageSize":1024,"arm":"scoped"},
+    {"name":"semantic1024-read1024","strategy":"semantic","maxChunkSize":1024,"maxPassageSize":1024,"arm":"scoped"}
+  ],
+  "fixed": {"similarityThreshold":0.15,"semanticJoinParagraphs":true,"neighbors":1,"limit":5,"distinct":true},
+  "semanticCompanion": "The semantic document keeps its existing 256-token blocks companion. Only its semantic chunk target increases; semantic splitting and paragraph joins retain their current rules.",
+  "folds": ["development","confirmation","fresh","holdout","replication"],
+  "primary": "Compare chunk targets 512, 768 and 1024 at the same 1024-token passage ceiling with rerank:false. Prespecify every profile and report all of them, without choosing settings on validation or changing production defaults.",
+  "secondary": "Repeat with default reranking and identical queryText. Compare 512/512 against 512/1024 to measure effects of the passage ceiling, including reading windows and eligible index keys. Keep shared search pools separate.",
+  "metrics": ["complete1","complete5","firstEvidenceF1","firstTokens","fiveTokens"],
+  "grading": "Reuse headed-scopes queries, canonical citations, frozen query vectors and accepted evidence alternatives. Domain-macro scores; combine original validation questions once. Do not inject headings or change retrieval-only sectionRanges.",
+  "uncertainty": "Paired source-cluster bootstrap within domains, 2000 replicates, seed 20261129. Report all prespecified matched differences; intervals are descriptive and unadjusted.",
+  "controls": "Verify equal core geometry for 512/512 and 512/1024 within each strategy, and identical 256-token semantic companion cores at every target. Report per-layout chunk sizes, counts, embedding footprint, native-heading subsets, and whether larger targets restore questions lost in the preceding scope comparison.",
+  "limitations": "Existing reused splits, one model, token sizing and retrieval metrics. Larger cores require a larger passage ceiling because the public API caps cores at maxPassageSize. The fixed-ceiling control isolates chunk size from those other budget effects. No claim about generated answers or character-mode defaults."
+}

@@ -76,8 +76,7 @@ export async function splitPassages(text, embedBatchCallback, options, capture) 
 	}
 	if (logging) await _printVersion();
 	const prefix = chunkPrefix?.trim() ? chunkPrefix + ': ' : '';
-	const fits = capture?.characterCeiling === undefined ? tokenBudget(maxChunkTokens,countTokens,prefix) :
-		tokenBudget(capture.characterCeiling,text=>text.length,prefix);
+	const fits = tokenBudget(maxChunkTokens,countTokens,prefix);
 	const fitsOverlap = chunkOverlap > 0 && (maxChunkTokens === Infinity
 		? text => text.length <= chunkOverlap : tokenBudget(chunkOverlap, countTokens, ''));
 	const parsing = {
@@ -128,9 +127,8 @@ export async function splitPassages(text, embedBatchCallback, options, capture) 
 	const indexed = [], pending = [];
 	for (const chunk of output) {
 		const text = prefix + chunk.text;
-		if (fits && !fits(chunk.text)) {
-			if (capture?.characterCeiling !== undefined) chunk.sizeLimitExceeded = true;
-			else chunk.tokenLimitExceeded = true;
+		if (!usesSimilarity && fits && !fits(chunk.text)) {
+			chunk.tokenLimitExceeded = true;
 		}
 		else if (returnEmbedding) {
 			indexed.push(text);

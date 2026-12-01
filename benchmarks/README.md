@@ -8,6 +8,52 @@ For semantic chunking, prioritize how often the first five passages **together**
 
 The standalone `blocks` study compares section scoring, adjacent-chunk vectors and reading windows on the same 256-token structural chunks. It also measures the selected reader inside the combined `semantic` index. [Results and reproduction](results/2026-11-28-blocks-retrieval.md)
 
+The [headed-scope comparison](results/2026-11-30-headed-scopes.md) measures three frozen runtimes: the committed implementation at `6109b95`, HTML ownership fixes alone, and ownership fixes with strict authored merge scopes. Its [protocol](headed-scopes-protocol.json) fixes 256/512-token structural chunks, 512-token semantic chunks, a 512-token reading limit, identical questions and both dense and default scoring. No new size selection is performed. The ownership arm also outlines headings locally inside Markdown containers through the shared parser.
+
+```sh
+node benchmarks/headed-scopes-freeze.mjs
+node benchmarks/headed-scopes.mjs --arm=before
+node benchmarks/headed-scopes.mjs --arm=ownership
+node benchmarks/headed-scopes.mjs --arm=scoped
+python benchmarks/headed-scopes.py
+```
+
+The freeze command reconstructs all three runtimes under `.cache/headed-scopes` from the baseline commit and the two checked-in patches, then verifies their source fingerprints. It leaves the active source checkout unchanged and refuses to overwrite an incomplete or altered runtime. The runner verifies the runtime, protocol, source citations and size budgets; it reuses the existing corpus and exact-text embedding caches described below. By default no new embedding tokens are allowed; `--new-tokens=N` supplies a per-process ceiling. Optional fold names, `--config=blocks256-scoped` and `--smoke` narrow a run. Python requires NumPy. Scores, top-five passages, geometry and provider-usage logs checkpoint under `.cache/headed-scopes`; the grader writes the dated JSON report and saves paired examples in the cache.
+
+The [larger-chunk follow-up](results/2026-11-30-headed-chunk-sizes.md) compares 512, 768 and 1,024-token chunk targets at a shared 1,024-token passage ceiling. Its [protocol](headed-chunk-sizes-protocol.json) reuses the preceding study's 512/512 references and the same scoped runtime. The 512/1,024 control isolates changes in reading windows and eligible index keys from changes in core geometry. The semantic companion stays at 256 tokens. All profiles are prespecified; production defaults are not changed by this experiment.
+
+```sh
+node benchmarks/headed-scopes.mjs --study=chunk-sizes
+python benchmarks/headed-chunk-sizes.py
+```
+
+Prepare the frozen runtimes and the preceding `before` and `scoped` checkpoints first. The follow-up reads its reference checkpoints directly and verifies their protocol and source fingerprints. Its new checkpoints and usage logs live under `.cache/headed-chunk-sizes`. The same `--new-tokens=N`, fold, `--strategy`, `--config` and `--smoke` options apply; for example, `--study=chunk-sizes --config=semantic1024-read1024 development`. The grader reports per-layout size distributions and checks which questions lost after scope isolation are recovered by each larger-budget configuration.
+
+The [semantic threshold follow-up](results/2026-11-30-headed-thresholds.md) sweeps eight cutoffs from 0.05 to 0.55 at chunk targets 512, 768 and 1,024, with a shared 1,024-token passage ceiling. Its [protocol](headed-thresholds-protocol.json) selects two non-default thresholds per size on development: one for first-hit coverage and another for top-five coverage. The 0.15 incumbent remains a reference at every size. Freeze this selection before evaluating the remaining folds.
+
+```sh
+node benchmarks/headed-scopes.mjs --study=thresholds development --verify-references
+python benchmarks/headed-thresholds.py select
+node benchmarks/headed-scopes.mjs --study=thresholds confirmation fresh holdout replication --selected --verify-references
+python benchmarks/headed-thresholds.py report
+```
+
+Run all configurations for a fold in one process when creating new embeddings. Separate processes can generate the same new input in different batches, yielding different vector bytes. The threshold grader checks shared input vectors across configurations, including references. `--verify-references` rebuilds the 0.15 references and requires their core geometry, returned passages and rankings to match the preceding size study exactly. `--new-tokens=N` supplies a bounded allowance when the cache needs filling; it defaults to zero. `--chunk-size=N` narrows a run, and `--selected` verifies the frozen development selection before running its finalists. Checkpoints, selection, inspected cases and execution logs live under `.cache/headed-thresholds`.
+
+The [semantic merging study](results/2026-11-30-semantic-merge-only.md) removes size-forced splitting from the semantic layout and makes `maxPassageSize` independent of chunk construction. Its [protocol](semantic-merge-only-protocol.json) tests 256, 512, 1,024 and 2,048-token merge targets at eight thresholds. Development selects first-hit and top-five nominees, plus a practical nominee whose mean and p95 first-passage lengths remain within 110% of the capped baseline. All first results and top-five unions are graded from the actual returned text, including whole cores larger than the passage expansion target.
+
+Validation did not justify adopting the development-selected 256/0.20 nominee. The implementation keeps the existing 512/0.15 defaults; no replacement was chosen from validation scores.
+
+```sh
+node benchmarks/semantic-merge-only-freeze.mjs
+node benchmarks/headed-scopes.mjs --study=merge-only development --new-tokens=2500000
+python benchmarks/semantic-merge-only.py select
+node benchmarks/headed-scopes.mjs --study=merge-only --selected development confirmation fresh holdout replication --new-tokens=5000000
+python benchmarks/semantic-merge-only.py report
+```
+
+The freezer reconstructs the measured implementation from the scoped runtime plus a checked-in patch and verifies its source fingerprint. Explicit benchmark settings remain fixed even if production defaults are subsequently retuned. Existing capped references retain their original checkpoints and source hashes. The selected run also evaluates the practical nominee and the unchanged 512/0.15 settings at the production passage expansion target of 512. Keep all configurations of a fold in one process when creating embeddings; different folds can run independently. Checks cover exact structural companion geometry, shared vector bytes, source and question identities, citations, and expansion behavior. The callback pools pieces of inputs beyond the encoder's input limit; no chunk text is clipped for retrieval or grading.
+
 The [structural merge budget comparison](results/2026-11-29-structural-merge-budget.md) tests the same traversal with `maxStructuralMergeSize: 256` and with `Infinity`, at matched chunk budgets. It runs both `rerank: false` and the default retrieval behavior at the time. The [protocol](structural-merge-budget-protocol.json) fixes the configurations, evidence metrics and development selection rule. It reuses the frozen question vectors and corpora under `.cache/passage-reranking/corpus`, plus earlier embedding caches. Python requires NumPy; this workspace already has it in `.cache/semantic-python/Scripts/python.exe`.
 
 The separate structural budget was removed on November 30. These studies and earlier scripts that set `maxStructuralMergeSize` retain their historical settings. Before replaying them, prepare a **separate checkout** at commit `44e5346` and restore the measured runtime with the [replay patch](baselines/2026-11-30-separate-merge-budget.patch):

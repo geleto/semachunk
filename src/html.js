@@ -92,8 +92,9 @@ function domBlocks(dom, locations) {
     return {root,visible};
 }
 
-// Headings supply the outline of an authored section. Its wrapper bounds the
-// heading's scope but does not introduce a duplicate section around that heading.
+// Keep authored section/article ownership, including single-child containers.
+// Their headings are outlined locally by the shared structure builder, so a
+// heading can never claim content after its enclosing container has closed.
 function normalize(node) {
     if (node.value !== undefined) return [node];
     const children = node.children.flatMap(normalize);
@@ -103,13 +104,6 @@ function normalize(node) {
     }
     if (node.type==='tableCell') return [node]; // Empty cells still have a column.
     if (!children.length) return [];
-    if (node.type==='section' || node.type==='article') {
-        const headings = children.filter(c=>c.type==='heading');
-        if (headings.length || children.length===1) {
-            if (children.length>1) for (const h of headings) h.scopeLast ??= children.at(-1);
-            return children;
-        }
-    }
     if (node.type==='table') {
         const groups = [];
         let table;
@@ -126,7 +120,7 @@ function normalize(node) {
 }
 
 function position(root) {
-    const parts = [], boundedHeadings = [];
+    const parts = [];
     let length = 0;
     function append(s) { parts.push(s); length+=s.length; }
     const point = offset => ({offset,column:1});
@@ -150,15 +144,10 @@ function position(root) {
             }
         }
         node.position = {start:point(start),end:point(length)};
-        if (node.scopeLast) boundedHeadings.push(node);
         // Block separators in the visible projection belong to neither sibling.
         node.contentEnd = length;
     }
     write(root);
-    for (const h of boundedHeadings) {
-        h.scopeEnd = h.scopeLast.position.end.offset;
-        delete h.scopeLast;
-    }
     return parts.join('');
 }
 

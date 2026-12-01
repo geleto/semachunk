@@ -135,7 +135,8 @@ export async function parseText(text, options, embed, capture) {
     if (capture) capture.parsed = tree;
     capture?.tree?.(tree);
     const { source, roots, children } = tree;
-    const splitLeaf = node => splitTextLeaf(source,node,options.fits);
+    // A semantic merge target must not become a hard limit in the leaf renderer.
+    const splitLeaf = node => splitTextLeaf(source,node,strategy === 'semantic' ? undefined : options.fits);
     const units = await chunkHierarchy(source, roots, { ...options, children, splitLeaf }, embed);
     if (capture) capture.chunks = units.map(({start,end})=>sliceView(tree.view,start,end));
     return units.map(({ start, end }) => source.slice(start, end));

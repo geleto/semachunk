@@ -46,14 +46,15 @@ All limits use `sizeUnit: 'characters'` by default. For tokens, pass `sizeUnit: 
 
 | Option | Characters (UTF-16) | Tokens |
 | --- | --- | --- |
-| `maxChunkSize` | 500 for plain text or 1,024 for structured formats | 256 |
+| `maxChunkSize`, `blocks` / `pack` | 500 for plain text or 1,024 for structured formats | 256 |
+| `maxChunkSize`, `semantic` | 2,048 | 512 |
 | `maxPassageSize` | 2,048 | 512 |
 
-`maxChunkSize` is the shared budget for **structural merging** and **structural splitting**: keep fitting blocks whole, combine eligible whole siblings while they fit, and descend into oversized original blocks to split them. These operations are interleaved in one traversal. An accepted merge is never split again. Structure can leave chunks smaller than the target; indivisible leaves may exceed the soft character target.
+For `blocks`, `maxChunkSize` is the shared budget for **structural merging** and **structural splitting**: keep fitting blocks whole, combine eligible whole siblings while they fit, and descend into oversized original blocks to split them. These operations are interleaved in one traversal. An accepted merge is never split again. Structure can leave chunks smaller than the target; indivisible leaves may exceed the soft character target.
 
-In `semantic` mode the similarity-based layout targets `maxPassageSize` by default. Its structural layout uses the ordinary `blocks` target. An explicit `maxChunkSize` sets the semantic target and can lower the structural target. Each layout uses its target for both merging and splitting, including semantic joins across paragraph seams.
+In `semantic` mode, `maxChunkSize` limits **structural merging** and joins across paragraph seams. It never forces an original block to split or suppresses a similarity test. Semantic boundaries, authored content scopes and omitted content still cause subdivision; a coherent original block can remain larger than the merge target. The companion structural layout uses the ordinary `blocks` target for merging and splitting. An explicit `maxChunkSize` sets the semantic merge target and can lower the companion's structural target.
 
-`maxPassageSize` is the hard ceiling for reading passages, including the core and neighboring source text, and for displayed structural nodes. An indivisible fragment or prefix that exceeds the ceiling is flagged with `sizeLimitExceeded` or `tokenLimitExceeded` and skipped by the search index.
+`maxPassageSize` controls passage expansion: add neighboring context while the core plus context fits this target. A larger core remains searchable and is returned whole, without added neighbors. Selecting a subset of a large core is not currently implemented. Changing this option never changes chunk merging, splitting or their default targets. It also limits ordinary structural-node lookups and introductions. An indivisible structural fragment or prefix that exceeds its **chunk token budget** is flagged with `tokenLimitExceeded` and skipped by the search index; exceeding the passage target does not flag a core.
 
 The separate `maxStructuralMergeSize` option (formerly `maxStructuralSize`) has been removed. Set `maxChunkSize` and remove the retired option; passing either old name raises an error. Older saved documents remain readable and retain their saved node-lookup and introduction limits. Regenerating them with the new API can produce larger merged groups where the old structural cap was lower than the chunk target.
 
@@ -61,7 +62,9 @@ The separate `maxStructuralMergeSize` option (formerly `maxStructuralSize`) has 
 
 ### `blocks`
 
-The default strategy keeps a whole document or section together when it fits. When a node is too large, `blocks` descends into its children and groups consecutive whole siblings under the same immediate parent while they fit. Fragments produced by descending into different parents are not subsequently combined. Omitted content and explicit record boundaries keep chunks separate.
+The default strategy keeps a whole document or section together when it fits **within one content scope**. Headed sections and explicit HTML `<section>` / `<article>` containers own separate scopes. A parent containing several scopes is traversed even when it fits the size budget. Consecutive whole siblings can merge when they share their immediate parent and scope and fit `maxChunkSize`. Fragments produced by descending into different parents are not subsequently combined. Omitted content and explicit record boundaries also keep chunks separate.
+
+An introduction's paragraphs can merge with each other; a following headed subsection starts a new scope. A heading without introductory prose can accompany its first subsection. Lists, quotations, tables and code retain their ordinary hierarchy without creating additional content scopes merely because they are different block types. Plain HTML `<div>` wrappers do not create scopes. This is a structural heuristic: a heading can separate closely related material as well as a new topic. [Before/after retrieval comparison](benchmarks/results/2026-11-30-headed-scopes.md)
 
 ### `pack`
 
@@ -82,7 +85,9 @@ chunks.map(chunk => chunk.text); // ['Add water. Stir well.', 'Stir well. Serve 
 
 One call builds a structural layout followed by a similarity-based layout. Both refer to the same hierarchy and source. In `doc.chunks` each passage has `layout: 'blocks'` or `layout: 'semantic'`. The two layouts can cover the same source text.
 
-The semantic layout scores adjacent siblings from sentences to sections. A similarity below the default cutoff of 0.15 creates a boundary even within a fitting parent. Adjacent sibling paragraphs can rejoin within `maxChunkSize`. Pass `joinParagraphs: false` to preserve those cuts. `embedBatch` is required for boundary scoring even with `returnEmbedding: false`.
+The semantic layout scores adjacent siblings within the same content scope. A similarity below the default cutoff of 0.15 creates a boundary even within a fitting parent. Adjacent sibling paragraphs can rejoin within that scope and `maxChunkSize`. Similarity and paragraph joining cannot merge separate headed sections or HTML section/article scopes. Pass `joinParagraphs: false` to preserve paragraph seam cuts. `embedBatch` is required for boundary scoring even with `returnEmbedding: false`.
+
+After removing size-forced semantic splitting, a sweep of four token merge targets and eight cutoffs found no validated reason to replace the existing 512/0.15 defaults. The character merge target remains 2,048; the retuning corpus used token sizing. [Settings comparison and retrieval results](benchmarks/results/2026-11-30-semantic-merge-only.md)
 
 ## What chunk returns
 
@@ -131,7 +136,7 @@ Use the same embedding model for every document and query. A text query is embed
 
 Chunk scoring blends the core and the best contained paragraph equally. Paragraphs are embedded with their nearest heading. Semantic-layout cores mix 70% of their vector with 30% from eligible immediately adjacent chunks in that layout, within the authored section. A single eligible neighbour gets the full 30%. Both layouts of a semantic document give an eligible enclosing section 15% of the score by default. Search suppresses results from the same source that overlap by at least 75% of the shorter passage. [Retrieval benchmark](benchmarks/results/2026-11-28-mastra-finalists.md)
 
-The reading passage keeps the core intact and stays within its section or record and `maxPassageSize`. For a structural chunk, the reader first fits text from the immediate neighbour on each side. It uses a wider window only when that window retains every source span in the first one. This applies to standalone `blocks` and structural hits in `semantic`. Similarity-split chunks can draw from several neighbours. Packed chunks draw from one per side. Use `neighbors: 0` to display the core alone. `getChunkPassage(doc, chunkIndex)` returns the same reading passage and exposes associated headings and list introductions in `introductions`. [Structural reading-window results](benchmarks/results/2026-11-28-blocks-retrieval.md)
+The reading passage keeps the core intact. Added context stays within its section or record and the combined `maxPassageSize` target; a core that already exceeds the target is returned alone. For a structural chunk, the reader first fits text from the immediate neighbour on each side. It uses a wider window only when that window retains every source span in the first one. This applies to standalone `blocks` and structural hits in `semantic`. Similarity-split chunks can draw from several neighbours. Packed chunks draw from one per side. Use `neighbors: 0` to display the core alone. `getChunkPassage(doc, chunkIndex)` returns the same reading passage and exposes associated headings and list introductions in `introductions`. [Structural reading-window results](benchmarks/results/2026-11-28-blocks-retrieval.md)
 
 Citation offsets are half-open UTF-16 ranges in both the input and the displayed text. The displayed `&` in `<p>A &amp; B</p>` maps from output `[2,3)` to input `[5,10)`. Search returns original paragraph text and citations even when its embedding includes a heading.
 
@@ -147,13 +152,13 @@ To supply an outline for flattened text, pass `sectionRanges` to `chunk` with or
 
 ### HTML
 
-Pass `{ format: 'html' }` to `chunk`. The HTML parser builds a visible-text outline from headings, paragraphs, nested lists, quotations, tables and preformatted code. A section wrapper around a heading contributes one section to the outline. Inline links retain their labels, and code preserves indentation and line breaks.
+Pass `{ format: 'html' }` to `chunk`. The HTML parser builds a visible-text outline from headings, paragraphs, nested lists, quotations, tables and preformatted code. Explicit section and article containers remain in the hierarchy, including containers with one child or no heading. Heading levels form an outline inside their enclosing container; a heading cannot claim text after that container closes. Inline links retain their labels, and code preserves indentation and line breaks.
 
-HTML and Markdown use the same structure builder, chunking strategies and retrieval rules. The budgets measure each input's rendered passage. HTML returns decoded text with rows and cells separated by newlines and tabs. Oversized tables can repeat their column headers, with each repetition citing the original cells. The document nodes retain heading paths and source spans. A title-only document returns citable headings.
+HTML and Markdown use the same structure builder, chunking strategies and retrieval rules. The budgets measure each input's rendered passage. HTML returns decoded text with rows and cells separated by newlines and tabs. When structural splitting divides a table, pieces can repeat its column headers, with each repetition citing the original cells. The document nodes retain heading paths and source spans. A title-only document returns citable headings.
 
 ### Delimited text
 
-For newline-delimited logs or JSON Lines, pass `{ separator: '\n' }`. With `blocks`, each trimmed, nonblank record is a chunk unless the passage budget requires a split. With `pack`, consecutive records can share a chunk with their original separators and can overlap in whole records. Delimiters are literal strings. LF and CRLF match each other.
+For newline-delimited logs or JSON Lines, pass `{ separator: '\n' }`. With `blocks`, each trimmed, nonblank record is a chunk unless the chunk token budget requires a split. With `pack`, consecutive records can share a chunk with their original separators and can overlap in whole records. Delimiters are literal strings. LF and CRLF match each other.
 
 For CSV with quoted multiline cells, parse the CSV first. Pass the rows as serialized JSON to keep record boundaries. For duplicate column names, keep the headers and values in positional arrays.
 
@@ -167,9 +172,9 @@ Each chunk's `jsonPointer` identifies the value or, for a group of siblings, the
 
 ### Markdown
 
-Pass `{ format: 'markdown' }` to preserve source spelling, whitespace and heading hierarchy. Oversized lists can split by item and tables by row, repeating the header when it fits. Code stays intact until a hard token cap requires splitting. Closed leading YAML front matter, link definitions, standalone HTML comments and empty sections are omitted.
+Pass `{ format: 'markdown' }` to preserve source spelling, whitespace and heading hierarchy. Structural splitting can divide oversized lists by item and tables by row, repeating the header when it fits. Code stays intact until a structural chunk token cap requires splitting; semantic merge targets leave it intact. Closed leading YAML front matter, link definitions, standalone HTML comments and empty sections are omitted.
 
-Each chunk carries a `headingPath` of visible titles and a `sectionId` giving the heading's UTF-16 offset. A chunk spanning sibling sections carries their common parent's heading path. At the document root the path is `[]` and the ID is `null`.
+ATX (`#` through `######`) and Setext headings start scopes through the next heading of equal or higher rank, within their enclosing container. Headings inside a list item or quotation stay inside that container. Each chunk carries a `headingPath` of visible titles and a `sectionId` giving the heading's UTF-16 offset. Paragraphs merged within a section retain that section's path. At the document root the path is `[]` and the ID is `null`.
 
 ### Source ranges
 
@@ -201,6 +206,8 @@ const { chunks } = await chunk('Heat the stock. Add the rice. Stir gently.', {
 
 Return one nonempty numeric array or typed array per input, in order. All vectors in a call must have the same dimension and contain finite numbers. Use `maxEmbeddingBatchSize` to limit the number of distinct texts per request. The library caches vectors within each call. Set `maxCachedEmbeddings` to bound the cache between stages. A later stage may request an evicted vector again.
 
+Semantic scoring and indexing can send original blocks larger than `maxChunkSize` to the callback. If your embedding model limits each input's length, handle that independently in `embedBatch`, for example by embedding pieces and combining their vectors. Neither the semantic merge target nor `maxPassageSize` is an embedding-provider input limit.
+
 ### Using Casai for retrieval
 
 Pass your application's embedding model to Casai's `create.Embedder` and adapt its result to the batch callback.
@@ -223,7 +230,7 @@ Store the document ID, text and citations with external vector records so a retr
 | --- | --- | --- |
 | `locale` | `'en'` | Language tag for sentence segmentation, including long JSON strings. |
 | `excludeNonLetterSentences` | `false` | Skip sentences containing no Unicode letters in text, HTML and Markdown. Applies when parsing sentences. JSON and delimited records reject this option when enabled. |
-| `returnEmbedding` | `true` with a callback, otherwise `false` | Include a vector for each output chunk that fits the passage budget. |
+| `returnEmbedding` | `true` with a callback, otherwise `false` | Include a vector for each output chunk without a chunk-overflow flag, including semantic cores above the merge or passage target. |
 | `index` | `false` | Store the vectors used by `search` on the returned document. Requires `embedBatch`. |
 | `maxEmbeddingBatchSize` | `Infinity` | Maximum distinct texts per provider request. Use a positive integer to set a limit. |
 | `maxCachedEmbeddings` | `Infinity` | Maximum cached vectors between stages, in insertion order. Zero disables reuse between stages. |

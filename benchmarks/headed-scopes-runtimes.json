@@ -1,0 +1,17 @@
+{
+  "before": {
+    "arm": "before",
+    "baselineCommit": "6109b95",
+    "implementationHash": "4886f968b2bc9b15e1591dc1b2d22356b29a75ba48d4a48ee9b2c2b660b9b77a"
+  },
+  "ownership": {
+    "arm": "ownership",
+    "baselineCommit": "6109b95",
+    "implementationHash": "254288a9e8f80d411ddd763933686a632b66e086caa36bc1b562077828afe48c"
+  },
+  "scoped": {
+    "arm": "scoped",
+    "baselineCommit": "6109b95",
+    "implementationHash": "a81f43fd4fb0fe1aa820678e55037d5b3889284219539676163837dd85f4a761"
+  }
+}

@@ -1,0 +1,111 @@
+diff --git a/src/hierarchy.js b/src/hierarchy.js
+--- a/src/hierarchy.js
++++ b/src/hierarchy.js
+@@ -20,8 +20,34 @@
+     return root.children;
+ }
+ 
++// Authored sections and articles own their content independently of the size budget.
++// A null mergeScope means a subtree contains several scopes, so even a fitting
++// ancestor must descend. Heading labels may accompany the first content scope.
++export function markMergeScopes(roots, children = node => node.children) {
++    const parents = [], stack = roots.map(node=>({node,scope:0}));
++    let nextScope = 1;
++    while (stack.length) {
++        let {node,scope} = stack.pop();
++        if (node.kind==='section' || node.kind==='article') scope = nextScope++;
++        node.mergeScope = scope;
++        const nested = children(node);
++        if (!nested?.length) continue;
++        node.children = nested;
++        parents.push(node);
++        for (let i=nested.length-1; i>=0; i--) stack.push({node:nested[i],scope});
++    }
++    for (let i=parents.length-1; i>=0; i--) {
++        const node = parents[i], content = node.children.filter(c=>!c.skip && c.kind!=='heading');
++        if (!content.length) continue;
++        const first = content[0].mergeScope;
++        if (first !== null) for (const child of node.children) if (child.kind==='heading') child.mergeScope = first;
++        node.mergeScope = content.every(c=>c.mergeScope===first) ? first : null;
++    }
++}
++
+ // Structural merging and splitting share one chunk budget and are interleaved in this traversal.
+-// Keep fitting nodes whole; merge consecutive whole siblings; descend into oversized original nodes.
++// Keep fitting single-scope nodes whole; merge consecutive whole siblings in that scope;
++// descend into oversized original nodes or ancestors containing several scopes.
+ // A successful merge is emitted directly, never split again. Roots remain independent.
+ export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, children = node => node.children, splitLeaf }) {
+     function within(start, end) {
+@@ -33,7 +59,8 @@
+     function flush() {
+         if (!pending) return;
+         const { first, last, parent } = pending;
+-        output.push(first === last ? first : { ...parent, start: first.start, end: last.end, firstChild: first });
++        output.push(first === last ? first : { ...parent, start: first.start, end: last.end, firstChild: first,
++            mergeScope:first.mergeScope });
+         pending = undefined;
+     }
+     while (stack.length) {
+@@ -44,9 +71,10 @@
+             continue;
+         }
+         const node = frame.nodes[frame.index++], parent = frame.parent;
+-        if (!node.skip && !node.blocked && within(node.start, node.end)) {
+-            // Structural merging: combine only whole children of the same immediate parent.
++        if (!node.skip && !node.blocked && node.mergeScope !== null && within(node.start, node.end)) {
++            // Structural merging: whole siblings must share both their immediate parent and content scope.
+             if (pending && parent && pending.parent === parent && !parent.separateChildren && !node.breakBefore &&
++                pending.first.mergeScope === node.mergeScope &&
+                 within(pending.first.start, node.end)) {
+                 pending.last = node;
+             } else {
+@@ -58,11 +86,12 @@
+         flush();
+         if (node.skip) continue;
+         // Structural splitting: follow the original hierarchy until a node fits, then split
+-        // a leaf only as needed by its renderer. Blocked nodes also descend to honor cuts/omissions.
++        // a leaf only as needed by its renderer. Mixed scopes and blocked nodes also
++        // descend to honor authored ownership, semantic cuts and omissions.
+         // Flushing first prevents fragments from different parents from being merged afterward.
+         const nested = children(node);
+         if (nested?.length) stack.push({ nodes: nested, parent: node, index: 0 });
+-        else for (const part of splitLeaf(node)) output.push(part);
++        else for (const part of splitLeaf(node)) output.push({...part,mergeScope:node.mergeScope});
+     }
+     return output;
+ }
+diff --git a/src/semantic.js b/src/semantic.js
+--- a/src/semantic.js
++++ b/src/semantic.js
+@@ -1,4 +1,4 @@
+-import { mergeAndSplitStructure } from './hierarchy.js';
++import { markMergeScopes, mergeAndSplitStructure } from './hierarchy.js';
+ import { directionCosine, documentMergeThreshold, SimilarityStatistics, vectorDirection } from './similarity.js';
+ 
+ // The optional semantic seam pass uses the same chunk budget as structural merging/splitting.
+@@ -8,6 +8,7 @@
+         const prev = out.at(-1);
+         const end = seams.get(unit.start);
+         if (end !== undefined && prev && !prev.parts && !unit.parts && prev.end === end &&
++            prev.mergeScope === unit.mergeScope && unit.mergeScope !== null &&
+             unit.end-prev.start <= maxChunkSize && (!fits || fits(source.slice(prev.start,unit.end)))) {
+             // Copy the left occurrence so the original hierarchy stays addressable.
+             out[out.length-1] = {...prev,end:unit.end};
+@@ -24,6 +25,7 @@
+         start: roots[0].start, end: roots.at(-1).end, children: roots, headingPath: [], sectionId: null,
+         blocked: roots.some(child => child.skip || child.blocked)
+     };
++    markMergeScopes([root],options.children);
+     if (options.strategy !== 'semantic') return mergeAndSplitStructure(source, [root], options);
+     const { children, maxChunkSize, fits } = options;
+     const parents = [], stack = [root], edges = [], inputs = new Map();
+@@ -42,6 +44,8 @@
+         for (let i = nested.length - 1; i >= 0; i--) stack.push(nested[i]);
+         for (let i = 1; i < nested.length; i++) {
+             const left = nested[i - 1], right = nested[i];
++            // Similarity can subdivide a content scope, but cannot join different scopes.
++            if (left.mergeScope === null || left.mergeScope !== right.mergeScope) continue;
+             if (seams && left.kind === 'paragraph' && right.kind === 'paragraph' && !left.skip && !right.skip &&
+                 !left.blocked && !right.blocked && !/\S/u.test(source.slice(left.end,right.start))) {
+                 seams.set(right.start,left.end);

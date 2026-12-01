@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { mkdir, readFile, rename, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { mergeAndSplitStructure } from '../src/hierarchy.js';
+import { mergeStructure } from '../src/hierarchy.js';
 import { directionCosine, vectorDirection } from '../src/similarity.js';
 import { tokenBudget } from '../src/token-limit.js';
 import { here, sha256 } from './corpora.mjs';
@@ -55,7 +55,8 @@ function nearestCappedPartition(cutoffs, countAt, target) {
 
 export async function scoredTree(doc, encoder, limit=Infinity, separateSections=false) {
     const budget={maxChunkSize:Infinity,fits:tokenBudget(limit,encoder.countTokens,'')};
-    const parents=[], edges=[], inputs=new Map();
+    const parents=[], inputs=new Map();
+    let edges=[];
     function input(s) {
         if (!inputs.has(s)) inputs.set(s,inputs.size);
         return inputs.get(s);
@@ -67,12 +68,16 @@ export async function scoredTree(doc, encoder, limit=Infinity, separateSections=
             const left=children[i-1], right=children[i];
             if (left.skip || right.skip || left.blocked || right.blocked) continue;
             const a=source.slice(left.start,left.end), b=source.slice(right.start,right.end);
-            // The production traversal installs a mandatory break on unscoreable pairs.
-            if (budget.fits && (!budget.fits(a) || !budget.fits(b) || !budget.fits(source.slice(left.start,right.end)))) continue;
-            edges.push({right,breakBefore:right.breakBefore,leftInput:input(a),rightInput:input(b)});
+            edges.push({left,right,a,b,breakBefore:right.breakBefore});
         }
     },separateSections);
     assert.equal(tree.source,doc.source);
+    // Scope ownership is assigned after the parser's children have been visited.
+    edges=edges.filter(e=>e.left.mergeScope!==null && e.left.mergeScope===e.right.mergeScope);
+    for (const e of edges) {
+        e.leftInput=input(e.a);
+        e.rightInput=input(e.b);
+    }
     const texts=[...inputs.keys()];
     const directions=texts.length ? (await encoder.embed(texts)).map(vectorDirection) : [];
     const cosines=edges.map(e=>directionCosine(directions[e.leftInput],directions[e.rightInput]));
@@ -93,7 +98,7 @@ export async function scoredTree(doc, encoder, limit=Infinity, separateSections=
             const p=parents[i];
             p.node.blocked=p.blocked || p.children.some(c=>c.breakBefore || c.blocked || c.skip);
         }
-        return mergeAndSplitStructure(tree.source,[parents[0].node],{...budget,splitLeaf:tree.splitLeaf});
+        return mergeStructure(tree.source,[parents[0].node],{...budget,splitLeaf:tree.splitLeaf});
     }
     function match(target, seed) {
         if (!edges.length) return {cutoff:-1,rows:tree.rows};

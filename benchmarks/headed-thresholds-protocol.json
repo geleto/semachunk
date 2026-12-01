@@ -1,0 +1,261 @@
+{
+  "question": "Can tuning the semantic threshold improve first-result and top-five retrieval at 512, 768 or 1024-token chunk targets?",
+  "date": "2026-11-30",
+  "model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "tokenizer": "cl100k_base",
+  "implementationHash": "a81f43fd4fb0fe1aa820678e55037d5b3889284219539676163837dd85f4a761",
+  "arms": {
+    "scoped": "The final authored-scope runtime, unchanged from the preceding studies."
+  },
+  "maxPassageSize": 1024,
+  "reuseStudy": "headed-chunk-sizes",
+  "thresholds": [
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.3,
+    0.4,
+    0.55
+  ],
+  "chunkTargets": [
+    512,
+    768,
+    1024
+  ],
+  "configurations": [
+    {
+      "name": "semantic512-t005",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.05,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic512-t010",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.1,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic512-t015",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.15,
+      "arm": "scoped",
+      "reuse": "semantic512-read1024"
+    },
+    {
+      "name": "semantic512-t020",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.2,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic512-t025",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.25,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic512-t030",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.3,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic512-t040",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.4,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic512-t055",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.55,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic768-t005",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.05,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic768-t010",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.1,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic768-t015",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.15,
+      "arm": "scoped",
+      "reuse": "semantic768-read1024"
+    },
+    {
+      "name": "semantic768-t020",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.2,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic768-t025",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.25,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic768-t030",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.3,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic768-t040",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.4,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic768-t055",
+      "strategy": "semantic",
+      "maxChunkSize": 768,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.55,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic1024-t005",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.05,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic1024-t010",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.1,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic1024-t015",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.15,
+      "arm": "scoped",
+      "reuse": "semantic1024-read1024"
+    },
+    {
+      "name": "semantic1024-t020",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.2,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic1024-t025",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.25,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic1024-t030",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.3,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic1024-t040",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.4,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic1024-t055",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.55,
+      "arm": "scoped"
+    }
+  ],
+  "fixed": {
+    "semanticJoinParagraphs": true,
+    "neighbors": 1,
+    "limit": 5,
+    "distinct": true
+  },
+  "semanticCompanion": "Retain the same 256-token blocks companion for every semantic configuration. Keep paragraph joins and all retrieval settings fixed.",
+  "folds": [
+    "development",
+    "confirmation",
+    "fresh",
+    "holdout",
+    "replication"
+  ],
+  "primary": "Sweep all three chunk targets and eight thresholds on development using rerank:false. Select two non-default threshold finalists per target, accounting separately for first-hit and top-five complete evidence; freeze selection before running validation.",
+  "secondary": "Evaluate the same frozen configurations with default reranking and original queryText. Keep shared search pools separate. Report first-hit evidence F1 and displayed token counts alongside complete coverage.",
+  "selection": {
+    "split": "development",
+    "mode": "dense",
+    "tolerance": 0.0015,
+    "firstFinalist": "Among thresholds other than the incumbent 0.15, maximize complete1, then complete5, then firstEvidenceF1, applying a 0.15 percentage-point near-tie tolerance at each stage.",
+    "fiveFinalist": "From the remaining non-default thresholds, maximize complete5, then complete1, then firstEvidenceF1, with the same tolerance. If one threshold leads both objectives, the second finalist is the next top-five candidate.",
+    "finalTieRule": "Prefer shorter mean first passages, then proximity to 0.15, then the lower threshold.",
+    "validation": "Validate both selected new thresholds plus the 0.15 reference at each target. Selection does not imply that a finalist beats the incumbent. Never choose replacement settings from validation results."
+  },
+  "metrics": [
+    "complete1",
+    "complete5",
+    "firstEvidenceF1",
+    "firstTokens",
+    "fiveTokens"
+  ],
+  "grading": "Reuse the same complete sources, frozen query vectors, canonical citations and accepted evidence alternatives. Average equally across domains; combine original validation questions once.",
+  "uncertainty": "Paired source-cluster bootstrap within domains, 2000 replicates, seed 20261129. Intervals are descriptive and unadjusted. Report selected thresholds versus the incumbent at the same size and matched first-hit/top-five finalists across sizes.",
+  "controls": "Verify identical structural companion cores at every threshold and size, byte-identical shared embedding vectors across new threshold checkpoints, unchanged source/query identities, citation and passage ceilings, actual semantic size distributions and embedding footprint. Track recovery of previously lost heading-scope questions.",
+  "limitations": "Reused splits, one encoder, token sizing and retrieval rather than generated answers. Finalists are selected using dense development results; default reranking is a secondary evaluation. High thresholds create more weak semantic edges, but paragraph joining retains its existing behavior. No production default changes."
+}

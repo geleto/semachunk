@@ -1,0 +1,352 @@
+[
+  {
+    "fold": "confirmation",
+    "before": "semantic1024-t015",
+    "after": "semantic1024-t005",
+    "objective": "first",
+    "mode": "dense",
+    "gain": true,
+    "id": [
+      "fiction",
+      "how-molo-stole-the-lovely-rose-red",
+      "how-molo-stole-the-lovely-rose-red/18"
+    ],
+    "question": "Why did Tsui tell the prince the whole story exactly as it had happened?",
+    "references": [
+      [
+        [
+          6236,
+          6267
+        ]
+      ]
+    ],
+    "baseline": [
+      {
+        "source": "how-molo-stole-the-lovely-rose-red",
+        "ranges": [
+          [
+            0,
+            3131
+          ],
+          [
+            3132,
+            4536
+          ]
+        ],
+        "tokens": 1014
+      },
+      {
+        "source": "how-molo-stole-the-lovely-rose-red",
+        "ranges": [
+          [
+            2669,
+            3173
+          ],
+          [
+            3175,
+            3861
+          ],
+          [
+            3863,
+            4584
+          ],
+          [
+            4586,
+            5637
+          ],
+          [
+            5639,
+            6501
+          ],
+          [
+            6503,
+            7028
+          ]
+        ],
+        "tokens": 998
+      }
+    ],
+    "candidate": [
+      {
+        "source": "how-molo-stole-the-lovely-rose-red",
+        "ranges": [
+          [
+            2669,
+            3173
+          ],
+          [
+            3175,
+            3861
+          ],
+          [
+            3863,
+            4584
+          ],
+          [
+            4586,
+            5637
+          ],
+          [
+            5639,
+            6501
+          ],
+          [
+            6503,
+            7028
+          ]
+        ],
+        "tokens": 998
+      },
+      {
+        "source": "how-molo-stole-the-lovely-rose-red",
+        "ranges": [
+          [
+            0,
+            4536
+          ]
+        ],
+        "tokens": 1014
+      }
+    ]
+  },
+  {
+    "fold": "confirmation",
+    "before": "semantic1024-t015",
+    "after": "semantic1024-t005",
+    "objective": "first",
+    "mode": "dense",
+    "gain": false,
+    "id": [
+      "fiction",
+      "the-dwarfie-stone",
+      "the-dwarfie-stone/4"
+    ],
+    "question": "What did Snorro inherit from his mother?",
+    "references": [
+      [
+        [
+          960,
+          1006
+        ]
+      ],
+      [
+        [
+          960,
+          993
+        ]
+      ]
+    ],
+    "baseline": [
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            0,
+            2256
+          ],
+          [
+            2257,
+            4560
+          ]
+        ],
+        "tokens": 1011
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            13445,
+            14079
+          ],
+          [
+            14081,
+            15083
+          ],
+          [
+            15085,
+            16011
+          ],
+          [
+            16013,
+            17096
+          ],
+          [
+            17098,
+            17775
+          ]
+        ],
+        "tokens": 1019
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            9303,
+            10840
+          ],
+          [
+            10841,
+            12035
+          ],
+          [
+            12036,
+            12079
+          ],
+          [
+            12081,
+            13597
+          ]
+        ],
+        "tokens": 1014
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            2126,
+            2256
+          ],
+          [
+            2257,
+            6593
+          ]
+        ],
+        "tokens": 1016
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            18768,
+            20829
+          ],
+          [
+            20831,
+            23224
+          ]
+        ],
+        "tokens": 1011
+      }
+    ],
+    "candidate": [
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            1008,
+            1917
+          ],
+          [
+            1919,
+            2811
+          ],
+          [
+            2813,
+            3832
+          ],
+          [
+            3834,
+            4719
+          ],
+          [
+            4721,
+            5480
+          ]
+        ],
+        "tokens": 999
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            13445,
+            14079
+          ],
+          [
+            14081,
+            15083
+          ],
+          [
+            15085,
+            16011
+          ],
+          [
+            16013,
+            17096
+          ],
+          [
+            17098,
+            17775
+          ]
+        ],
+        "tokens": 1019
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            8763,
+            9385
+          ],
+          [
+            9387,
+            10361
+          ],
+          [
+            10363,
+            11451
+          ],
+          [
+            11453,
+            12401
+          ],
+          [
+            12403,
+            13011
+          ]
+        ],
+        "tokens": 1009
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            17098,
+            17236
+          ],
+          [
+            17238,
+            21521
+          ]
+        ],
+        "tokens": 1009
+      },
+      {
+        "source": "the-dwarfie-stone",
+        "ranges": [
+          [
+            15346,
+            16011
+          ],
+          [
+            16013,
+            17096
+          ],
+          [
+            17098,
+            18090
+          ],
+          [
+            18092,
+            18986
+          ],
+          [
+            18988,
+            19807
+          ]
+        ],
+        "tokens": 1014
+      }
+    ]
+  }
+]

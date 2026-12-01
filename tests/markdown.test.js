@@ -38,10 +38,10 @@ test('inline formatting keeps its markers with the text when structural chunks s
             for (const maxChunkSize of [12,100]) {
                 const doc=await chunk(source,{...settings,maxChunkSize});
                 const layout=doc.chunks.filter(c=>c.layout===strategy);
-                assert.deepEqual(layout.map(c=>c.text),maxChunkSize===12?expected:[source]);
+                assert.deepEqual(layout.map(c=>c.text),maxChunkSize===12 && strategy!=='semantic'?expected:[source]);
                 assert.deepEqual(doc.nodes.filter(n=>n.type==='sentence').map(n=>n.text),expected.map(s=>s.trim()));
                 for (const c of layout) {
-                    assert.ok(c.text.length<=maxChunkSize);
+                    assert.ok(strategy==='semantic' || c.text.length<=maxChunkSize);
                     for (const r of c.citations) assert.equal(source.slice(r.start,r.end),c.text.slice(r.outputStart,r.outputEnd));
                 }
             }

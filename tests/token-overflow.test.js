@@ -16,17 +16,17 @@ const formats = [
         bodies: ['"One."', '"Two."', '"', '🌍', '!"', '"Three."', '"Four."'] }
 ];
 
-test('mixed overflow sends exactly the eligible boundary and final indexing inputs', async () => {
-    for (const { inputFormat, source, scoring, bodies } of formats) {
+test('structural overflow sends exactly the eligible final indexing inputs', async () => {
+    for (const { inputFormat, source, bodies } of formats) {
         for (const maxCachedEmbeddings of [0, 2, Infinity]) for (const returnEmbedding of [false, true]) {
             const called = [];
             const rows = await splitPassages(source, inputs => {
                 called.push([...inputs]);
                 return inputs.map(() => [1]);
-            }, { ...options, inputFormat, chunkingStrategy: inputFormat === 'json' ? 'blocks' : 'semantic',
+            }, { ...options, inputFormat, chunkingStrategy: 'blocks',
                 combineChunksSimilarityThreshold: 0.5, returnEmbedding, maxCachedEmbeddings });
             const finalBatch = returnEmbedding ? bodies.filter(s => s !== '🌍').map(s => 'P: ' + s) : [];
-            assert.deepEqual(called, [scoring, finalBatch].filter(batch => batch.length));
+            assert.deepEqual(called, [finalBatch].filter(batch => batch.length));
             assert.deepEqual(rows.map(c => c.text), bodies);
             assert.deepEqual(rows.filter(c => c.tokenLimitExceeded).map(c => c.text), ['🌍']);
             assert.ok(rows.every(c => !!c.embedding === (returnEmbedding && !c.tokenLimitExceeded)));
@@ -101,7 +101,7 @@ test('a space can make a stranded emoji fit a real model token', async () => {
                 const calls = [];
                 const pieces = await splitPassages(text, inputs => { calls.push(...inputs); return inputs.map(() => [1]); },
                     { ...opts, inputFormat, chunkingStrategy });
-                assert.deepEqual(calls, ['Wednesday', ' 😀']);
+                assert.deepEqual(calls, chunkingStrategy==='semantic'?['Wednesday 😀']:['Wednesday', ' 😀']);
                 assert.deepEqual(pieces, calls.map(text => ({ text, embedding: [1] })));
             }
         }

@@ -20,10 +20,46 @@ export function sectionTree(blocks) {
     return root.children;
 }
 
+// Authored sections and articles own their content independently of the size budget.
+// A null mergeScope means a subtree contains several scopes, so even a fitting
+// ancestor must descend. Heading labels may accompany the first content scope.
+export function markMergeScopes(roots, children = node => node.children) {
+    const parents = [], stack = roots.map(node=>({node,scope:0}));
+    let nextScope = 1;
+    while (stack.length) {
+        let {node,scope} = stack.pop();
+        if (node.kind==='section' || node.kind==='article') scope = nextScope++;
+        node.mergeScope = scope;
+        const nested = children(node);
+        if (!nested?.length) continue;
+        node.children = nested;
+        parents.push(node);
+        for (let i=nested.length-1; i>=0; i--) stack.push({node:nested[i],scope});
+    }
+    for (let i=parents.length-1; i>=0; i--) {
+        const node = parents[i], content = node.children.filter(c=>!c.skip && c.kind!=='heading');
+        if (!content.length) continue;
+        const first = content[0].mergeScope;
+        if (first !== null) for (const child of node.children) if (child.kind==='heading') child.mergeScope = first;
+        node.mergeScope = content.every(c=>c.mergeScope===first) ? first : null;
+    }
+}
+
 // Structural merging and splitting share one chunk budget and are interleaved in this traversal.
-// Keep fitting nodes whole; merge consecutive whole siblings; descend into oversized original nodes.
+// Keep fitting single-scope nodes whole; merge consecutive whole siblings in that scope;
+// descend into oversized original nodes or ancestors containing several scopes.
 // A successful merge is emitted directly, never split again. Roots remain independent.
 export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, children = node => node.children, splitLeaf }) {
+    return traverseStructure(source,roots,{maxChunkSize,fits,children,splitLeaf},true);
+}
+
+// Semantic cuts, scopes and omissions cause descent. Size alone never breaks an
+// original block; the budget only limits grouping whole siblings after descent.
+export function mergeStructure(source, roots, options) {
+    return traverseStructure(source,roots,options,false);
+}
+
+function traverseStructure(source, roots, {maxChunkSize, fits, children = node => node.children, splitLeaf}, splitOversized) {
     function within(start, end) {
         // Count the complete candidate, including separators and (through fits) its prefix.
         return end-start <= maxChunkSize && (!fits || fits(source.slice(start,end)));
@@ -33,7 +69,8 @@ export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, chil
     function flush() {
         if (!pending) return;
         const { first, last, parent } = pending;
-        output.push(first === last ? first : { ...parent, start: first.start, end: last.end, firstChild: first });
+        output.push(first === last ? first : { ...parent, start: first.start, end: last.end, firstChild: first,
+            mergeScope:first.mergeScope });
         pending = undefined;
     }
     while (stack.length) {
@@ -44,9 +81,10 @@ export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, chil
             continue;
         }
         const node = frame.nodes[frame.index++], parent = frame.parent;
-        if (!node.skip && !node.blocked && within(node.start, node.end)) {
-            // Structural merging: combine only whole children of the same immediate parent.
+        if (!node.skip && !node.blocked && node.mergeScope !== null && (!splitOversized || within(node.start, node.end))) {
+            // Structural merging: whole siblings must share both their immediate parent and content scope.
             if (pending && parent && pending.parent === parent && !parent.separateChildren && !node.breakBefore &&
+                pending.first.mergeScope === node.mergeScope &&
                 within(pending.first.start, node.end)) {
                 pending.last = node;
             } else {
@@ -57,12 +95,13 @@ export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, chil
         }
         flush();
         if (node.skip) continue;
-        // Structural splitting: follow the original hierarchy until a node fits, then split
-        // a leaf only as needed by its renderer. Blocked nodes also descend to honor cuts/omissions.
+        // Structural splitting follows oversized original nodes only when requested.
+        // Both traversals descend for authored scopes, semantic cuts and omissions;
+        // their leaf renderer preserves the format when a blocked leaf needs rendering.
         // Flushing first prevents fragments from different parents from being merged afterward.
         const nested = children(node);
         if (nested?.length) stack.push({ nodes: nested, parent: node, index: 0 });
-        else for (const part of splitLeaf(node)) output.push(part);
+        else for (const part of splitLeaf(node)) output.push({...part,mergeScope:node.mergeScope});
     }
     return output;
 }

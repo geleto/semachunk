@@ -1,0 +1,174 @@
+diff --git a/src/html.js b/src/html.js
+--- a/src/html.js
++++ b/src/html.js
+@@ -92,8 +92,9 @@
+     return {root,visible};
+ }
+ 
+-// Headings supply the outline of an authored section. Its wrapper bounds the
+-// heading's scope but does not introduce a duplicate section around that heading.
++// Keep authored section/article ownership, including single-child containers.
++// Their headings are outlined locally by the shared structure builder, so a
++// heading can never claim content after its enclosing container has closed.
+ function normalize(node) {
+     if (node.value !== undefined) return [node];
+     const children = node.children.flatMap(normalize);
+@@ -103,13 +104,6 @@
+     }
+     if (node.type==='tableCell') return [node]; // Empty cells still have a column.
+     if (!children.length) return [];
+-    if (node.type==='section' || node.type==='article') {
+-        const headings = children.filter(c=>c.type==='heading');
+-        if (headings.length || children.length===1) {
+-            if (children.length>1) for (const h of headings) h.scopeLast ??= children.at(-1);
+-            return children;
+-        }
+-    }
+     if (node.type==='table') {
+         const groups = [];
+         let table;
+@@ -126,7 +120,7 @@
+ }
+ 
+ function position(root) {
+-    const parts = [], boundedHeadings = [];
++    const parts = [];
+     let length = 0;
+     function append(s) { parts.push(s); length+=s.length; }
+     const point = offset => ({offset,column:1});
+@@ -150,15 +144,10 @@
+             }
+         }
+         node.position = {start:point(start),end:point(length)};
+-        if (node.scopeLast) boundedHeadings.push(node);
+         // Block separators in the visible projection belong to neither sibling.
+         node.contentEnd = length;
+     }
+     write(root);
+-    for (const h of boundedHeadings) {
+-        h.scopeEnd = h.scopeLast.position.end.offset;
+-        delete h.scopeLast;
+-    }
+     return parts.join('');
+ }
+ 
+diff --git a/src/structured-units.js b/src/structured-units.js
+--- a/src/structured-units.js
++++ b/src/structured-units.js
+@@ -47,7 +47,7 @@
+     return { text: structuredText(source, unit), sectionId: unit.sectionId, headingPath: [...unit.headingPath], sourceRanges };
+ }
+ 
+-export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, excludeNonLetterSentences }, root, hierarchical, bom = 0) {
++export function readStructuredUnits(source, { maxChunkSize = 500, fits, locale, excludeNonLetterSentences }, root, hierarchical, bom = 0, inherited = {}) {
+     locale = sentenceLocale(locale);
+     const offset = p => bom + p.offset;
+     const lineStart = node => offset(node.position.start) + 1 - node.position.start.column;
+@@ -147,7 +147,7 @@
+ 
+     // A fitting container can stay verbatim unless it contains something we
+     // must skip. Never reintroduce a nested definition through a parent slice.
+-    const descend = new Set(), protectedBlocks = new Set(), prose = new Map();
++    const descend = new Set(), protectedBlocks = new Set(), headedContainers = new Set(), prose = new Map();
+     function inspect(node) {
+         if (omitted(node) || (hierarchical && barriers.has(node.type))) return true;
+         if (node.type === 'table' || node.type === 'code') protectedBlocks.add(node);
+@@ -160,6 +160,7 @@
+             for (const child of node.children) {
+                 if (inspect(child)) descend.add(node);
+                 if (protectedBlocks.has(child)) protectedBlocks.add(node);
++                if (child.type === 'heading' || headedContainers.has(child)) headedContainers.add(node);
+             }
+         }
+         return descend.has(node);
+@@ -280,7 +281,9 @@
+     }
+ 
+     const units = [], headings = [], outline = [];
+-    let headingPath = [], sectionId = null, pending = [];
++    const basePath = inherited.headingPath ?? [], baseSection = inherited.sectionId ?? null;
++    const inheritedHeadings = inherited.leading ?? [];
++    let headingPath = basePath, sectionId = baseSection, pending = inheritedHeadings.slice();
+     function attachHeadings(unit, leading) {
+         let first = unit.start, adjacent = unit.start;
+         for (let i = leading.length - 1; i >= 0; i--) {
+@@ -304,17 +307,18 @@
+         if (headings.at(-1)?.scopeEnd <= start) {
+             while (headings.at(-1)?.scopeEnd <= start) headings.pop();
+             while (pending.at(-1)?.scopeEnd <= start) pending.pop();
+-            headingPath = headings.at(-1)?.path ?? [];
+-            sectionId = headings.at(-1)?.id ?? null;
++            headingPath = headings.at(-1)?.path ?? basePath;
++            sectionId = headings.at(-1)?.id ?? baseSection;
+         }
+         if (node.type === 'heading') {
+             while (headings.length && headings.at(-1).depth >= node.depth) headings.pop();
+-            while (pending.length && pending.at(-1).depth >= node.depth) pending.pop();
++            // A local heading cannot close a heading outside its enclosing container.
++            while (pending.length && !inheritedHeadings.includes(pending.at(-1)) && pending.at(-1).depth >= node.depth) pending.pop();
+             const scopeEnd = node.scopeEnd ?? headings.at(-1)?.scopeEnd;
+             const heading = { depth: node.depth, text: headingText(node).replace(/\s+/g, ' ').trim(), start, end, run, scopeEnd,
+                 id:offset(node.position.start) };
+             headings.push(heading);
+-            headingPath = headings.map(h => h.text);
++            headingPath = [...basePath,...headings.map(h => h.text)];
+             heading.path = headingPath;
+             sectionId = offset(node.position.start);
+             if (hierarchical) outline.push({ start, end, headingEnd: end, depth: node.depth, scopeEnd, kind: 'section', sectionId, headingPath,
+@@ -330,6 +334,16 @@
+         } else {
+             if (barriers.has(node.type)) { pending = []; run++; continue; }
+             inspect(node);
++            if (node.contentEnd !== undefined && headedContainers.has(node)) {
++                // Packing also needs the local outline now that semantic HTML
++                // containers remain intact. Keep its heading and omission cuts.
++                const nested = readStructuredUnits(source,{maxChunkSize,fits,locale,excludeNonLetterSentences},node,false,bom,
++                    {headingPath,sectionId,leading:pending});
++                for (const unit of nested) units.push({...unit,run:run+unit.run});
++                run += (nested.at(-1)?.run ?? 0)+1;
++                pending = [];
++                continue;
++            }
+             for (const unit of blocks(node, start, end)) {
+                 units.push(Object.assign(attachHeadings(unit, pending), { headingPath, sectionId, run }));
+                 pending = [];
+@@ -342,11 +356,11 @@
+         if (entry.children || !entry.node) return entry.children;
+         const { node, start, end, headingPath, sectionId } = entry;
+         if (containers.has(node.type)) {
+-            return node.children.map((child, i, all) => ({
+-                node: child, start: i ? lineStart(child) : start, end: child.contentEnd ?? (i + 1 < all.length ? lineStart(all[i + 1]) : end),
+-                headingPath, sectionId, leading: i ? undefined : entry.leading, kind: child.type,
+-                skip: barriers.has(child.type) || omitted(child), blocked: descend.has(child)
+-            }));
++            // Outline headings inside their real container. Cache the children so
++            // document metadata and both chunk layouts share identical ownership.
++            const tree = readStructuredUnits(source,{maxChunkSize,fits,locale,excludeNonLetterSentences},node,true,bom,
++                {headingPath,sectionId,leading:entry.leading});
++            return entry.children = tree.roots;
+         }
+         // A split inside a quote or list paragraph may need generated continuation markers.
+         // Its leaf renderer measures those markers together with the source text.
+@@ -369,9 +383,17 @@
+     }
+     const render = unit => structuredResult(source, attachHeadings(unit, (unit.firstChild ?? unit).leading ?? []));
+     const renderUnits = units => units.map(render);
++    const roots = sectionTree(outline);
+     function standaloneHeadings() {
+-        return outline.filter(n => n.depth).flatMap(h => leaf(h.start,h.headingEnd,'heading')
+-            .map(u => structuredResult(source,{...u,headingPath:h.headingPath,sectionId:h.sectionId})));
+-    }
+-    return {roots:sectionTree(outline),children,splitLeaf,render,renderUnits,standaloneHeadings};
+-}
++        const result = [], stack = [...roots].reverse();
++        while (stack.length) {
++            const entry = stack.pop();
++            if (entry.depth) result.push(...leaf(entry.start,entry.headingEnd,'heading')
++                .map(u => structuredResult(source,{...u,headingPath:entry.headingPath,sectionId:entry.sectionId})));
++            const nested = children(entry);
++            if (nested) for (let i=nested.length-1; i>=0; i--) stack.push(nested[i]);
++        }
++        return result;
++    }
++    return {roots,children,splitLeaf,render,renderUnits,standaloneHeadings};
++}

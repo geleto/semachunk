@@ -25,7 +25,7 @@ export async function chunk(text, options = {}) {
     if ('inputFormat' in rest || 'chunkingStrategy' in rest) throw new TypeError('Use format and strategy in chunk options.');
     if ('maxChunkTokens' in rest) throw new TypeError('Use maxChunkSize and sizeUnit to size chunks.');
     if ('maxStructuralMergeSize' in rest || 'maxStructuralSize' in rest) {
-        throw new TypeError('Use maxChunkSize for both structural merging and splitting; remove the separate structural size option.');
+        throw new TypeError('Use maxChunkSize for the chunking strategy; remove the separate structural size option.');
     }
     if (sizeUnit !== 'characters' && sizeUnit !== 'tokens') throw new TypeError("sizeUnit must be 'characters' or 'tokens'.");
     if (sizeUnit === 'tokens' && typeof countTokens !== 'function') throw new TypeError('Token sizing requires countTokens.');
@@ -34,7 +34,8 @@ export async function chunk(text, options = {}) {
     if (typeof index !== 'boolean') throw new TypeError('index must be a boolean.');
     if (joinParagraphs && strategy !== 'semantic') throw new TypeError('joinParagraphs requires semantic.');
     const blockTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_CHUNK_TOKENS : defaultCharacterTarget(format);
-    const target = maxChunkSize ?? (strategy === 'semantic' ? maxPassageSize : blockTarget);
+    const semanticTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.SEMANTIC_MERGE_TOKENS : DEFAULT_CONFIG.SEMANTIC_MERGE_CHARACTERS;
+    const target = maxChunkSize ?? (strategy === 'semantic' ? semanticTarget : blockTarget);
     if (target !== Infinity && (!Number.isSafeInteger(target) || target < (sizeUnit === 'tokens' ? 1 : 0))) {
         throw new RangeError('Invalid maxChunkSize.');
     }
@@ -42,14 +43,14 @@ export async function chunk(text, options = {}) {
     const embed = createBatchEmbedder(embedBatch,rest.maxEmbeddingBatchSize,rest.maxCachedEmbeddings);
     if (!embed && (index || returnEmbedding || strategy === 'semantic')) throw new TypeError('An embedBatch callback is required.');
     let nodes;
-    const capture = {embed, characterCeiling:sizeUnit === 'characters' ? maxPassageSize : undefined,
-        tree(tree) {nodes = documentNodes(text,tree,format);}};
+    const capture = {embed, tree(tree) {nodes = documentNodes(text,tree,format);}};
     const chunks = [];
     for (const layout of strategy === 'semantic' ? ['blocks','semantic'] : [strategy]) {
-        // Each layout uses one chunk budget for structural merging and splitting.
-        // The reading-passage ceiling also bounds its cores, including generated prefixes.
+        // Structural layouts merge and split at their target. Semantic uses its
+        // target only for merging; topic boundaries split its original blocks.
+        // Passage expansion never changes either layout's construction budget.
         const limit = layout === 'blocks' && strategy === 'semantic' ? Math.min(blockTarget,target) : target;
-        const sizing = sizeUnit === 'tokens' ? {maxChunkSize:Infinity,maxChunkTokens:Math.min(limit,maxPassageSize),countTokens} :
+        const sizing = sizeUnit === 'tokens' ? {maxChunkSize:Infinity,maxChunkTokens:limit,countTokens} :
             {maxChunkSize:limit};
         const passages = await splitPassages(text,embedBatch,{...rest,...sizing,logging:rest.logging && !nodes,
             inputFormat:format,chunkingStrategy:layout,joinParagraphs:layout === 'semantic' && joinParagraphs,returnEmbedding:false},capture);

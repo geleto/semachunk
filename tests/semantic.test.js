@@ -7,20 +7,39 @@ const parallel = texts => texts.map(() => [1]);
 const topics = texts => texts.map(s => [/keys|tokens/i.test(s) ? 1 : 0, /crops|barley/i.test(s) ? 1 : 0]);
 const bodies = rows => rows.map(row => row.text);
 
-test('siblings in separate subsections can join while an unrelated fitting subsection stays separate', async () => {
+test('semantic similarity cannot join different headed scopes, including related subsections', async () => {
     const related = '# Guide\n\n## Keys\n\nMint keys. Rotate keys.\n\n## Tokens\n\nIssue tokens.';
     const other = '## Crops\n\nPlant barley.', source = related + '\n\n' + other;
     const options = { ...settings, inputFormat: 'markdown' };
     const rows = await splitPassages(source, topics, options);
-    assert.deepEqual(bodies(rows), [related, other]);
-    assert.deepEqual(rows.map(c => c.headingPath), [['Guide'], ['Guide', 'Crops']]);
-    assert.deepEqual(rows.map(c => c.sectionId), [0, source.indexOf(other)]);
+    assert.deepEqual(bodies(rows), ['# Guide\n\n## Keys\n\nMint keys. Rotate keys.', '## Tokens\n\nIssue tokens.', other]);
+    assert.deepEqual(rows.map(c => c.headingPath), [['Guide', 'Keys'], ['Guide', 'Tokens'], ['Guide', 'Crops']]);
+    assert.deepEqual(rows.map(c => c.sectionId), [source.indexOf('## Keys'), source.indexOf('## Tokens'), source.indexOf(other)]);
     for (const c of rows) {
         const [{ start, end, outputStart }] = c.sourceRanges;
         assert.equal(outputStart, 0);
         assert.equal(source.slice(start, end), c.text);
     }
-    assert.equal((await splitPassages(source, undefined, { inputFormat: 'markdown' })).length, 1);
+    assert.equal((await splitPassages(source, undefined, { inputFormat: 'markdown' })).length, 3);
+});
+
+test('semantic scoring and paragraph seam joins stay inside nested scopes in every prose format', async () => {
+    for (const [inputFormat, source] of [
+        ['text','# Guide\n\n## One\n\nAlpha.\n\nAgain.\n\n## Two\n\nBeta.'],
+        ['markdown','# Guide\n\n## One\n\nAlpha.\n\nAgain.\n\n## Two\n\nBeta.'],
+        ['html','<article><h1>Guide</h1><section><h2>One</h2><p>Alpha.</p><p>Again.</p></section>' +
+            '<section><h2>Two</h2><p>Beta.</p></section></article>']
+    ]) {
+        const calls = [];
+        const rows = await splitPassages(source,texts=>{calls.push(...texts);return parallel(texts);},
+            {...settings,inputFormat,maxChunkSize:1000,joinParagraphs:true});
+        assert.equal(rows.length,2);
+        assert.ok(rows[0].text.includes('Alpha.') && rows[0].text.includes('Again.'));
+        assert.ok(rows[1].text.includes('Beta.'));
+        assert.ok(!rows[0].text.includes('Beta.') && !rows[1].text.includes('Alpha.'));
+        assert.ok(calls.length);
+        assert.ok(calls.every(s=>!(s.includes('Alpha.') && s.includes('Beta.'))));
+    }
 });
 
 test('a weak sentence boundary splits even a fitting paragraph and its ancestors in all prose formats', async () => {
@@ -31,20 +50,21 @@ test('a weak sentence boundary splits even a fitting paragraph and its ancestors
     }
 });
 
-test('the document can join top-level siblings and Markdown code and tables can join related prose', async () => {
+test('ordinary siblings, code and tables can join inside a scope while explicit sections stay separate', async () => {
     const first = '# One\n\nKeys.', second = '# Two\n\nMore keys.';
-    const [both] = await splitPassages(first + '\n\n' + second, parallel, { ...settings, inputFormat: 'markdown' });
-    assert.equal(both.text, first + '\n\n' + second);
-    assert.deepEqual(both.headingPath, []);
-    assert.equal(both.sectionId, null);
+    const rows = await splitPassages(first + '\n\n' + second, parallel, { ...settings, inputFormat: 'markdown' });
+    assert.deepEqual(bodies(rows), [first,second]);
+    assert.deepEqual(rows.map(c=>c.headingPath), [['One'],['Two']]);
     const source = '# Report\n\nCrop totals.\n\n| Crop | Count |\n|---|---|\n| Barley | 5 |\n\n~~~text\nBarley: 5\n~~~';
     assert.deepEqual(bodies(await splitPassages(source, parallel, { ...settings, inputFormat: 'markdown' })), [source]);
-    for (const [inputFormat, text] of [['text', 'Keys.\n\nMore keys.'], ['html', '<section>Keys.</section><section>More keys.</section>']]) {
+    for (const [inputFormat, text] of [['text', 'Keys.\n\nMore keys.'], ['html', '<div><p>Keys.</p></div><div><p>More keys.</p></div>']]) {
         assert.deepEqual(bodies(await splitPassages(text, parallel, { ...settings, inputFormat })), ['Keys.\n\nMore keys.']);
     }
+    assert.deepEqual(bodies(await splitPassages('<section>Keys.</section><section>More keys.</section>', parallel,
+        {...settings,inputFormat:'html'})), ['Keys.','More keys.']);
 });
 
-test('hard token limits apply to scoring and indexed text and excluded content cannot reappear in a parent', async () => {
+test('semantic inputs and cores may exceed the merge target while omitted content stays absent', async () => {
     const calls = [];
     const embed = texts => { calls.push(...texts); return parallel(texts); };
     const text = '# First\n\nKeys.\n\n<!-- Hidden -->\n\n## Next\n\nMore keys.\n\n🌍';
@@ -52,11 +72,12 @@ test('hard token limits apply to scoring and indexed text and excluded content c
     const rows = await splitPassages(text, embed, { ...settings, inputFormat: 'markdown', maxChunkSize: 30,
         maxChunkTokens: 21, countTokens, chunkPrefix: 'P', excludeChunkPrefixInResults: true, returnEmbedding: true });
     assert.ok(calls.length);
-    assert.ok(calls.every(s => countTokens(s) <= 21 && !s.includes('Hidden')));
+    assert.ok(calls.every(s => !s.includes('Hidden')));
+    assert.ok(calls.some(s => countTokens(s)>21));
     assert.ok(rows.every(c => !c.text.includes('Hidden')));
-    assert.ok(rows.find(c => c.text === '🌍').tokenLimitExceeded);
-    for (const c of rows.filter(c => !c.tokenLimitExceeded)) {
-        assert.ok(c.text.length <= 30 && countTokens(c.embeddingText) <= 21);
+    assert.ok(rows.some(c=>c.text.includes('🌍')));
+    for (const c of rows) {
+        assert.equal(c.tokenLimitExceeded,undefined);
         assert.deepEqual(c.embedding, [1]);
     }
 });

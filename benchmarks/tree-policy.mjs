@@ -5,8 +5,10 @@ import { mergeAndSplitStructure } from '../src/hierarchy.js';
 
 // Experiments use the production parser, rendered citations, size guards and hierarchy packer.
 export async function treeLayout(raw, format, budget, method, embed, visit, separateSections = false) {
-    const tree = format === 'markdown' ? (await loadMarkdownParser()).parseMarkdownTree(raw,budget)
-        : await parseTextTree(raw,{inputFormat:format,...budget});
+    const semantic = method !== 'blocks' && method !== 'independent-roots';
+    const renderBudget = semantic ? {...budget,maxChunkSize:Infinity,fits:undefined} : budget;
+    const tree = format === 'markdown' ? (await loadMarkdownParser()).parseMarkdownTree(raw,renderBudget)
+        : await parseTextTree(raw,{inputFormat:format,...renderBudget});
     const source = tree.source ?? raw;
     let roots = tree.roots;
     const headings = [];
@@ -42,7 +44,7 @@ export async function treeLayout(raw, format, budget, method, embed, visit, sepa
         }
         return nested;
     }
-    // A constant direction accepts every scoreable pair. Token guards and the shared root are intact.
+    // A constant direction accepts every eligible pair while keeping scopes and the merge budget.
     const units = method === 'independent-roots' ? mergeAndSplitStructure(source,roots,{...budget,children,splitLeaf:tree.splitLeaf})
         : await chunkHierarchy(source,roots,{ ...budget, children, splitLeaf:tree.splitLeaf,
         strategy:method === 'blocks' ? 'blocks' : 'semantic', calibrate:false,

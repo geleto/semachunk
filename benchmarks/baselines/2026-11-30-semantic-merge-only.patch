@@ -1,0 +1,232 @@
+--- a/config.js
++++ b/config.js
+@@ -9,6 +9,8 @@
+     JSON_MAX_CHUNK_SIZE: 1024,
+     MAX_CHUNK_TOKENS: Infinity,
+     DOCUMENT_CHUNK_TOKENS: 256,
++    SEMANTIC_MERGE_CHARACTERS: 2048,
++    SEMANTIC_MERGE_TOKENS: 512,
+     DOCUMENT_PASSAGE_CHARACTERS: 2048,
+     DOCUMENT_PASSAGE_TOKENS: 512,
+     MAX_EMBEDDING_BATCH_SIZE: Infinity,
+--- a/src/document-index.js
++++ b/src/document-index.js
+@@ -165,11 +165,8 @@
+         }
+         for (const n of sections) nodeEntry(n,sectionKeys.get(n.id),!fitsNode(n.text));
+         if (docKey !== undefined) nodeEntry(doc.nodes[0],docKey,!fitsNode(doc.nodes[0].text));
+-        for (const chunk of doc.chunks) {
+-            if (!chunk.sizeLimitExceeded && !chunk.tokenLimitExceeded && chunk.text && !fits(chunk.text)) {
+-                throw new RangeError('A core exceeds the passage budget. Rechunk the source before indexing it.');
+-            }
+-        }
++        // Cores may exceed the passage expansion target, especially for semantic
++        // chunks. They remain searchable and are returned whole without neighbors.
+         const sentences = grouping && doc.chunks.map(c=>c.sizeLimitExceeded || c.tokenLimitExceeded ? [] : chunkSentences(doc,c));
+         if (grouping?.threshold !== undefined && grouping.maxSentences>1) {
+             const missing = new Set();
+--- a/src/document.js
++++ b/src/document.js
+@@ -232,9 +232,12 @@
+     if (neighbors !== 0 && neighbors !== 1) throw new RangeError('neighbors must be 0 or 1.');
+     const chunk = doc.chunks[chunkIndex];
+     if (!chunk) throw new RangeError('Unknown chunk index.');
+-    if (chunk.sizeLimitExceeded || chunk.tokenLimitExceeded || !fits(chunk.text)) {
+-        throw new RangeError('The core exceeds its passage budget. Rechunk the original input with a fitting maxChunkSize and prefix.');
+-    }
++    if (chunk.sizeLimitExceeded || chunk.tokenLimitExceeded) {
++        throw new RangeError('The core exceeds its chunk budget. Rechunk the original input with a fitting maxChunkSize and prefix.');
++    }
++    // The reading target limits extra context, never the core. Returning a subset
++    // of an oversized core would require an explicit reader policy of its own.
++    if (!fits(chunk.text)) return [undefined,chunk,undefined];
+     const spans = sourceSpans(chunk);
+     let before, after, beforeView, afterView;
+     if (neighbors && spans.length) {
+--- a/src/hierarchy.js
++++ b/src/hierarchy.js
+@@ -50,6 +50,16 @@
+ // descend into oversized original nodes or ancestors containing several scopes.
+ // A successful merge is emitted directly, never split again. Roots remain independent.
+ export function mergeAndSplitStructure(source, roots, { maxChunkSize, fits, children = node => node.children, splitLeaf }) {
++    return traverseStructure(source,roots,{maxChunkSize,fits,children,splitLeaf},true);
++}
++
++// Semantic cuts, scopes and omissions cause descent. Size alone never breaks an
++// original block; the budget only limits grouping whole siblings after descent.
++export function mergeStructure(source, roots, options) {
++    return traverseStructure(source,roots,options,false);
++}
++
++function traverseStructure(source, roots, {maxChunkSize, fits, children = node => node.children, splitLeaf}, splitOversized) {
+     function within(start, end) {
+         // Count the complete candidate, including separators and (through fits) its prefix.
+         return end-start <= maxChunkSize && (!fits || fits(source.slice(start,end)));
+@@ -71,7 +81,7 @@
+             continue;
+         }
+         const node = frame.nodes[frame.index++], parent = frame.parent;
+-        if (!node.skip && !node.blocked && node.mergeScope !== null && within(node.start, node.end)) {
++        if (!node.skip && !node.blocked && node.mergeScope !== null && (!splitOversized || within(node.start, node.end))) {
+             // Structural merging: whole siblings must share both their immediate parent and content scope.
+             if (pending && parent && pending.parent === parent && !parent.separateChildren && !node.breakBefore &&
+                 pending.first.mergeScope === node.mergeScope &&
+@@ -85,9 +95,9 @@
+         }
+         flush();
+         if (node.skip) continue;
+-        // Structural splitting: follow the original hierarchy until a node fits, then split
+-        // a leaf only as needed by its renderer. Mixed scopes and blocked nodes also
+-        // descend to honor authored ownership, semantic cuts and omissions.
++        // Structural splitting follows oversized original nodes only when requested.
++        // Both traversals descend for authored scopes, semantic cuts and omissions;
++        // their leaf renderer preserves the format when a blocked leaf needs rendering.
+         // Flushing first prevents fragments from different parents from being merged afterward.
+         const nested = children(node);
+         if (nested?.length) stack.push({ nodes: nested, parent: node, index: 0 });
+--- a/src/index.js
++++ b/src/index.js
+@@ -25,7 +25,7 @@
+     if ('inputFormat' in rest || 'chunkingStrategy' in rest) throw new TypeError('Use format and strategy in chunk options.');
+     if ('maxChunkTokens' in rest) throw new TypeError('Use maxChunkSize and sizeUnit to size chunks.');
+     if ('maxStructuralMergeSize' in rest || 'maxStructuralSize' in rest) {
+-        throw new TypeError('Use maxChunkSize for both structural merging and splitting; remove the separate structural size option.');
++        throw new TypeError('Use maxChunkSize for the chunking strategy; remove the separate structural size option.');
+     }
+     if (sizeUnit !== 'characters' && sizeUnit !== 'tokens') throw new TypeError("sizeUnit must be 'characters' or 'tokens'.");
+     if (sizeUnit === 'tokens' && typeof countTokens !== 'function') throw new TypeError('Token sizing requires countTokens.');
+@@ -34,7 +34,8 @@
+     if (typeof index !== 'boolean') throw new TypeError('index must be a boolean.');
+     if (joinParagraphs && strategy !== 'semantic') throw new TypeError('joinParagraphs requires semantic.');
+     const blockTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.DOCUMENT_CHUNK_TOKENS : defaultCharacterTarget(format);
+-    const target = maxChunkSize ?? (strategy === 'semantic' ? maxPassageSize : blockTarget);
++    const semanticTarget = sizeUnit === 'tokens' ? DEFAULT_CONFIG.SEMANTIC_MERGE_TOKENS : DEFAULT_CONFIG.SEMANTIC_MERGE_CHARACTERS;
++    const target = maxChunkSize ?? (strategy === 'semantic' ? semanticTarget : blockTarget);
+     if (target !== Infinity && (!Number.isSafeInteger(target) || target < (sizeUnit === 'tokens' ? 1 : 0))) {
+         throw new RangeError('Invalid maxChunkSize.');
+     }
+@@ -42,14 +43,14 @@
+     const embed = createBatchEmbedder(embedBatch,rest.maxEmbeddingBatchSize,rest.maxCachedEmbeddings);
+     if (!embed && (index || returnEmbedding || strategy === 'semantic')) throw new TypeError('An embedBatch callback is required.');
+     let nodes;
+-    const capture = {embed, characterCeiling:sizeUnit === 'characters' ? maxPassageSize : undefined,
+-        tree(tree) {nodes = documentNodes(text,tree,format);}};
++    const capture = {embed, tree(tree) {nodes = documentNodes(text,tree,format);}};
+     const chunks = [];
+     for (const layout of strategy === 'semantic' ? ['blocks','semantic'] : [strategy]) {
+-        // Each layout uses one chunk budget for structural merging and splitting.
+-        // The reading-passage ceiling also bounds its cores, including generated prefixes.
++        // Structural layouts merge and split at their target. Semantic uses its
++        // target only for merging; topic boundaries split its original blocks.
++        // Passage expansion never changes either layout's construction budget.
+         const limit = layout === 'blocks' && strategy === 'semantic' ? Math.min(blockTarget,target) : target;
+-        const sizing = sizeUnit === 'tokens' ? {maxChunkSize:Infinity,maxChunkTokens:Math.min(limit,maxPassageSize),countTokens} :
++        const sizing = sizeUnit === 'tokens' ? {maxChunkSize:Infinity,maxChunkTokens:limit,countTokens} :
+             {maxChunkSize:limit};
+         const passages = await splitPassages(text,embedBatch,{...rest,...sizing,logging:rest.logging && !nodes,
+             inputFormat:format,chunkingStrategy:layout,joinParagraphs:layout === 'semantic' && joinParagraphs,returnEmbedding:false},capture);
+--- a/src/passages.js
++++ b/src/passages.js
+@@ -76,8 +76,7 @@
+ 	}
+ 	if (logging) await _printVersion();
+ 	const prefix = chunkPrefix?.trim() ? chunkPrefix + ': ' : '';
+-	const fits = capture?.characterCeiling === undefined ? tokenBudget(maxChunkTokens,countTokens,prefix) :
+-		tokenBudget(capture.characterCeiling,text=>text.length,prefix);
++	const fits = tokenBudget(maxChunkTokens,countTokens,prefix);
+ 	const fitsOverlap = chunkOverlap > 0 && (maxChunkTokens === Infinity
+ 		? text => text.length <= chunkOverlap : tokenBudget(chunkOverlap, countTokens, ''));
+ 	const parsing = {
+@@ -128,9 +127,8 @@
+ 	const indexed = [], pending = [];
+ 	for (const chunk of output) {
+ 		const text = prefix + chunk.text;
+-		if (fits && !fits(chunk.text)) {
+-			if (capture?.characterCeiling !== undefined) chunk.sizeLimitExceeded = true;
+-			else chunk.tokenLimitExceeded = true;
++		if (!usesSimilarity && fits && !fits(chunk.text)) {
++			chunk.tokenLimitExceeded = true;
+ 		}
+ 		else if (returnEmbedding) {
+ 			indexed.push(text);
+--- a/src/semantic.js
++++ b/src/semantic.js
+@@ -1,7 +1,7 @@
+-import { markMergeScopes, mergeAndSplitStructure } from './hierarchy.js';
++import { markMergeScopes, mergeAndSplitStructure, mergeStructure } from './hierarchy.js';
+ import { directionCosine, documentMergeThreshold, SimilarityStatistics, vectorDirection } from './similarity.js';
+ 
+-// The optional semantic seam pass uses the same chunk budget as structural merging/splitting.
++// Paragraph seam joins share the semantic merge budget; they never force a split.
+ function mergeParagraphSeams(source, units, seams, {maxChunkSize,fits}) {
+     const out = [];
+     for (const unit of units) {
+@@ -27,7 +27,7 @@
+     };
+     markMergeScopes([root],options.children);
+     if (options.strategy !== 'semantic') return mergeAndSplitStructure(source, [root], options);
+-    const { children, maxChunkSize, fits } = options;
++    const { children } = options;
+     const parents = [], stack = [root], edges = [], inputs = new Map();
+     const seams = options.joinParagraphs && new Map();
+     function input(text) {
+@@ -50,14 +50,10 @@
+                 !left.blocked && !right.blocked && !/\S/u.test(source.slice(left.end,right.start))) {
+                 seams.set(right.start,left.end);
+             }
+-            if (left.skip || right.skip || left.blocked || right.blocked || right.end - left.start > maxChunkSize) continue;
++            if (left.skip || right.skip || left.blocked || right.blocked) continue;
+             const a = source.slice(left.start, left.end), b = source.slice(right.start, right.end);
+-            if (fits && (!fits(a) || !fits(b) || !fits(source.slice(left.start, right.end)))) {
+-                // Token counts need not be additive or monotone. A fitting ancestor
+-                // cannot bypass a boundary whose inputs could not be scored safely.
+-                right.breakBefore = true;
+-                continue;
+-            }
++            // The merge budget must not suppress similarity tests or create cuts.
++            // Embedding callbacks handle their provider's input limits independently.
+             edges.push({ right, a: input(a), b: input(b) });
+         }
+     }
+@@ -74,12 +70,12 @@
+         for (const edge of edges) if (edge.score < cutoff) edge.right.breakBefore = true;
+     }
+ 
+-    // Propagate every cut to its ancestors before accepting even a fitting section.
+-    // Structural merging/splitting then uses the chunk budget on either side of each cut.
++    // Propagate semantic cuts before accepting a whole original block of any size.
++    // The subsequent structural merge budget only limits newly grouped siblings.
+     for (let i = parents.length - 1; i >= 0; i--) {
+         const parent = parents[i];
+         if (parent.children.some(child => child.breakBefore || child.blocked || child.skip)) parent.blocked = true;
+     }
+-    const units = mergeAndSplitStructure(source, [root], options);
++    const units = mergeStructure(source, [root], options);
+     return seams ? mergeParagraphSeams(source,units,seams,options) : units;
+ }
+--- a/src/sentences.js
++++ b/src/sentences.js
+@@ -135,7 +135,8 @@
+     if (capture) capture.parsed = tree;
+     capture?.tree?.(tree);
+     const { source, roots, children } = tree;
+-    const splitLeaf = node => splitTextLeaf(source,node,options.fits);
++    // A semantic merge target must not become a hard limit in the leaf renderer.
++    const splitLeaf = node => splitTextLeaf(source,node,strategy === 'semantic' ? undefined : options.fits);
+     const units = await chunkHierarchy(source, roots, { ...options, children, splitLeaf }, embed);
+     if (capture) capture.chunks = units.map(({start,end})=>sliceView(tree.view,start,end));
+     return units.map(({ start, end }) => source.slice(start, end));
+--- a/src/structured-chunks.js
++++ b/src/structured-chunks.js
+@@ -5,7 +5,10 @@
+ export async function chunkStructured(document, embed, options, capture) {
+     const {source} = document;
+     const { strategy, maxChunkSize, fits, fitsOverlap } = options;
+-    const tree = (strategy !== 'pack' || capture) && document.tree(options);
++    // Rendering omissions, continuations and headings must not reintroduce size
++    // cuts after semantic boundaries have been chosen.
++    const treeOptions = strategy === 'semantic' ? {...options,maxChunkSize:Infinity,fits:undefined} : options;
++    const tree = (strategy !== 'pack' || capture) && document.tree(treeOptions);
+     if (tree) capture?.tree?.(tree);
+     let passages;
+     if (strategy === 'blocks' || strategy === 'semantic') {

@@ -1,0 +1,339 @@
+{
+  "question": "Does removing size-forced semantic splitting improve retrieval after retuning its merge target and threshold?",
+  "date": "2026-11-30",
+  "model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "tokenizer": "cl100k_base",
+  "implementationHash": "433a66e980d43d58e995c33746d6f38167510e7135931b4a116c0f53bb3e386d",
+  "arms": {
+    "mergeonly": "Semantic cuts and authored scopes split original nodes; size only limits new sibling and paragraph joins."
+  },
+  "maxPassageSize": 1024,
+  "chunkTargets": [
+    256,
+    512,
+    1024,
+    2048
+  ],
+  "thresholds": [
+    0.05,
+    0.1,
+    0.15,
+    0.2,
+    0.25,
+    0.3,
+    0.4,
+    0.55
+  ],
+  "configurations": [
+    {
+      "name": "semantic256-t005",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.05,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic256-t010",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.1,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic256-t015",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.15,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic256-t020",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.2,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic256-t025",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.25,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic256-t030",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.3,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic256-t040",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.4,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic256-t055",
+      "strategy": "semantic",
+      "maxChunkSize": 256,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.55,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t005",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.05,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t010",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.1,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t015",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.15,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t020",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.2,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t025",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.25,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t030",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.3,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t040",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.4,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic512-t055",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.55,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t005",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.05,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t010",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.1,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t015",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.15,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t020",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.2,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t025",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.25,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t030",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.3,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t040",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.4,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic1024-t055",
+      "strategy": "semantic",
+      "maxChunkSize": 1024,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.55,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t005",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.05,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t010",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.1,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t015",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.15,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t020",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.2,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t025",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.25,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t030",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.3,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t040",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.4,
+      "arm": "mergeonly"
+    },
+    {
+      "name": "semantic2048-t055",
+      "strategy": "semantic",
+      "maxChunkSize": 2048,
+      "maxPassageSize": 1024,
+      "similarityThreshold": 0.55,
+      "arm": "mergeonly"
+    }
+  ],
+  "references": [
+    {
+      "name": "capped512-t015",
+      "study": "headed-chunk-sizes",
+      "configuration": "semantic512-read1024"
+    },
+    {
+      "name": "capped1024-t005",
+      "study": "headed-thresholds",
+      "configuration": "semantic1024-t005"
+    },
+    {
+      "name": "capped512-t015-read512",
+      "study": "headed-scopes",
+      "configuration": "semantic512-scoped"
+    }
+  ],
+  "fixed": {
+    "semanticJoinParagraphs": true,
+    "neighbors": 1,
+    "limit": 5,
+    "distinct": true
+  },
+  "semanticCompanion": "Keep identical 256-token structural cores for every configuration; verify exact geometry against the capped baseline.",
+  "folds": [
+    "development",
+    "confirmation",
+    "fresh",
+    "holdout",
+    "replication"
+  ],
+  "primary": "Dense retrieval with equally weighted domains. Compare the same unchanged encoder, questions, pools, reading expansion target, scoring and citation-based grading.",
+  "secondary": "Default reranking and shared search pools reported separately. Larger core passages are returned whole, never clipped for grading.",
+  "selection": {
+    "split": "development",
+    "mode": "dense",
+    "tolerance": 0.0015,
+    "practical": "Among configurations whose mean and p95 first-passage token counts are at most 110% of capped512-t015, maximize complete5, then complete1, then firstEvidenceF1 using the near-tie tolerance at each stage. If none qualify, minimize mean first tokens before applying the same rule.",
+    "coverage": "Select an unrestricted complete5 finalist with the same tie order.",
+    "first": "Select an unrestricted complete1 finalist, then complete5 and F1.",
+    "tie": "Prefer shorter mean first passages, then proximity to merge target 512, then proximity to threshold 0.15, then smaller target and threshold.",
+    "validation": "Freeze the three nominees plus unchanged-setting merge-only 512/0.15 and 1024/0.05. Also validate the practical nominee and 512/0.15 at the production expansion target 512. Never select settings from validation scores."
+  },
+  "metrics": [
+    "complete1",
+    "complete5",
+    "firstEvidenceF1",
+    "firstTokens",
+    "fiveTokens"
+  ],
+  "uncertainty": "Paired source-cluster bootstrap within domains; 2000 replicates, seed 20261129; descriptive unadjusted intervals.",
+  "controls": "Verify all source/query identities, citations, structural companion cores, shared vector bytes, semantic geometry and actual passage lengths. Generate new vectors in a single process per fold. Frozen old reference checkpoints retain their original runtimes.",
+  "limitations": "Reused development and validation splits, one encoder, token mode, retrieval rather than generated answers. Coherent original nodes can be much larger than the merge target. Only additional context is budgeted; selecting a subset of a large core is future work."
+}

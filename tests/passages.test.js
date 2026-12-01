@@ -55,7 +55,7 @@ test('omitted size options use the documented target for every format and strate
             const run = size => splitPassages(source, embed, { inputFormat, chunkingStrategy, returnEmbedding: false, ...size });
             const smaller = await run({ maxChunkSize: 500 });
             const larger = await run({ maxChunkSize: 1024 });
-            assert.equal(smaller.length, 3);
+            assert.equal(smaller.length, chunkingStrategy==='semantic'?1:3);
             assert.equal(larger.length, 1);
             const expected = inputFormat === 'text' ? smaller : larger;
             assert.deepEqual(await run(), expected, inputFormat + '/' + chunkingStrategy);
@@ -160,8 +160,8 @@ test('a finite cache retains only the most recent entries between scoring batche
     for (const limit of [0, 1, Infinity]) {
         const { embed } = recordingEmbedder(() => Float32Array.of(3, 4));
         const chunks = await splitPassages('One. Two. Red. Sun.', embed, { ...semantic, maxChunkSize: 9, maxCachedEmbeddings: limit });
-        assert.deepEqual(chunks.map(c => c.text), ['One. Two.', 'Red. Sun.']);
-        assert.deepEqual(chunks.map(c => c.embedding), [Float32Array.of(3, 4), Float32Array.of(3, 4)]);
+        assert.deepEqual(chunks.map(c => c.text), ['One. Two. Red. Sun.']);
+        assert.deepEqual(chunks.map(c => c.embedding), [Float32Array.of(3, 4)]);
     }
     await assert.rejects(splitPassages('', embed, { maxCachedEmbeddings: -1 }), /maxCachedEmbeddings/);
 });
@@ -212,25 +212,26 @@ test('a terminal merge embeds only the requested final representation', async ()
     assert.deepEqual(textOnly.batches, [sentences]);
 });
 
-test('size-limited final chunks with a prefix are embedded together', async () => {
-    const { embed, batches } = recordingEmbedder();
+test('semantically separated chunks with a prefix are embedded together', async () => {
+    const vector = text => [/Red|Sun/u.test(text)?-text.length:text.length,1];
+    const { embed, batches } = recordingEmbedder(vector);
     const texts = ['One.', 'Two.', 'Red.', 'Sun.'];
     const chunks = await splitPassages(texts.join(' '), embed, { ...semantic, maxChunkSize: 9, chunkPrefix: 'Topic' });
     const finals = ['Topic: One. Two.', 'Topic: Red. Sun.'];
-    assert.deepEqual(chunks, finals.map(text => ({ text, embedding: [text.length, 1] })));
+    assert.deepEqual(chunks, finals.map(text => ({ text, embedding: vector(text) })));
     assert.deepEqual(batches, [texts, finals]);
 });
 
-test('a repeated sentence and a repeated merged chunk are each embedded once per call', async () => {
+test('repeated semantic boundary inputs and the large final chunk are embedded once per call', async () => {
     const text = 'An echo. An echo. An echo. An echo.';
     const merged = 'An echo. An echo.';
     const { embed, batches } = recordingEmbedder();
     const options = { ...semantic, maxChunkSize: merged.length };
     for (let call = 0; call < 2; call++) {
         const chunks = await splitPassages(text, embed, options);
-        assert.deepEqual(chunks, Array(2).fill({ text: merged, embedding: [merged.length, 1] }));
+        assert.deepEqual(chunks, [{ text, embedding: [text.length, 1] }]);
     }
-    assert.deepEqual(batches, [['An echo.'], [merged], ['An echo.'], [merged]]);
+    assert.deepEqual(batches, [['An echo.'], [text], ['An echo.'], [text]]);
 });
 
 test('deduplication restores source order and preserves typed vectors', async () => {
@@ -356,7 +357,7 @@ test('token fallback checks the prefix, preserves every word and batches final v
     const text = 'red blue green gold silver violet\n\nShort.\n\nEnd.';
     const { embed, batches } = recordingEmbedder(s => [s.length]);
     const chunks = await splitPassages(text, embed, {
-        ...semantic, maxChunkTokens: 5, countTokens, chunkPrefix: 'Title', excludeChunkPrefixInResults: true
+        chunkingStrategy:'blocks', maxChunkTokens: 5, countTokens, chunkPrefix: 'Title', excludeChunkPrefixInResults: true
     });
     assert.deepEqual(chunks.flatMap(c => c.text.split(/\s+/u)), text.split(/\s+/u));
     assert.ok(batches.flat().every(s => countTokens(s) <= 5));
@@ -371,20 +372,20 @@ test('token fallback checks the prefix, preserves every word and batches final v
     assert.deepEqual(unicode.batches, [pieces.map(c => c.text)]);
 });
 
-test('hierarchical joins enforce the token limit at a scored boundary', async () => {
+test('a semantic merge target neither forces cuts nor suppresses boundary scoring', async () => {
     const { embed, batches } = recordingEmbedder(() => [1]);
     const chunks = await splitPassages('One. Two. Red.', embed, {
         ...semantic, maxChunkTokens: 3, countTokens: s => s === 'One. Two.' ? 4 : s.split(' ').length, returnEmbedding: false
     });
-    assert.deepEqual(chunks, [{ text: 'One.' }, { text: 'Two. Red.' }]);
-    assert.deepEqual(batches, [['Two.', 'Red.']]);
+    assert.deepEqual(chunks, [{ text: 'One. Two. Red.' }]);
+    assert.deepEqual(batches, [['One.', 'Two.', 'Red.']]);
 
     const run = recordingEmbedder(() => [1]);
     const limited = await splitPassages('One. Two. Red.', run.embed, {
         ...semantic, maxChunkSize: Infinity, maxChunkTokens: 2, countTokens: s => s.split(' ').length
     });
-    assert.ok(limited.every(c => c.text.split(' ').length <= 2));
-    assert.ok(run.batches.flat().every(s => s.split(' ').length <= 2));
+    assert.deepEqual(limited.map(c=>c.text),['One. Two. Red.']);
+    assert.deepEqual(run.batches,[['One.','Two.','Red.'],['One. Two. Red.']]);
 });
 
 test('invalid token budgets fail and indivisible text stays available without a vector', async () => {
@@ -463,18 +464,20 @@ test('invalid thresholds and provider limits fail before embedding', async () =>
     await assert.rejects(splitPassages(pair, changing, { ...semantic, maxEmbeddingBatchSize: 1 }), /dimension 2.*Expected 1/);
 });
 
-test('initial merge scoring requests only endpoints of size-eligible boundaries', async () => {
+test('semantic scoring includes large boundaries independently of the merge target', async () => {
     const texts = ['A long opening.', 'One.', 'Two.', 'A long middle.', 'Red.', 'Sun.', 'A long ending.'];
     const { embed, batches } = recordingEmbedder();
     const options = { ...semantic, maxChunkSize: 9, returnEmbedding: false };
     const chunks = await splitPassages(texts.join(' '), embed, options);
-    assert.deepEqual(chunks.map(c => c.text), [texts[0], 'One. Two.', texts[3], 'Red. Sun.', texts[6]]);
-    assert.deepEqual(batches, [['One.', 'Two.', 'Red.', 'Sun.']]);
+    assert.deepEqual(chunks.map(c => c.text), [texts.join(' ')]);
+    assert.deepEqual(batches, [texts]);
     const isolated = { ...options, maxChunkSize: 4 };
-    await splitPassages(texts.join(' '), assert.fail, isolated);
+    const small=recordingEmbedder();
+    await splitPassages(texts.join(' '), small.embed, isolated);
+    assert.deepEqual(small.batches,[texts]);
     const final = recordingEmbedder();
     await splitPassages(texts.join(' '), final.embed, { ...isolated, chunkPrefix: 'Doc', returnEmbedding: true });
-    assert.deepEqual(final.batches, [texts.map(t => 'Doc: ' + t)]);
+    assert.deepEqual(final.batches, [texts,['Doc: ' + texts.join(' ')]]);
 });
 
 test('the provider limit applies to boundary and output vectors with balanced batches', async () => {
@@ -482,12 +485,13 @@ test('the provider limit applies to boundary and output vectors with balanced ba
     const options = { ...semantic, maxChunkSize: 4 * texts[0].length + 3, chunkPrefix: 'Doc' };
     const unbounded = recordingEmbedder(() => [1]);
     const expected = await splitPassages(texts.join(' '), unbounded.embed, options);
-    assert.deepEqual(unbounded.batches.map(batch => batch.length), [65, 17]);
+    assert.deepEqual(unbounded.batches.map(batch => batch.length), [65, 1]);
     for (const cap of [3, 32]) {
         const bounded = recordingEmbedder(() => [1]);
         const chunks = await splitPassages(texts.join(' '), bounded.embed, { ...options, maxEmbeddingBatchSize: cap });
         assert.deepEqual(chunks, expected);
         assert.deepEqual(bounded.batches.flat(), unbounded.batches.flat());
-        assert.ok(bounded.batches.every(batch => batch.length >= 2 && batch.length <= cap));
+        assert.ok(bounded.batches.slice(0,-1).every(batch => batch.length >= 2 && batch.length <= cap));
+        assert.equal(bounded.batches.at(-1).length,1);
     }
 });

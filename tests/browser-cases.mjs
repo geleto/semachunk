@@ -12,7 +12,21 @@ export async function exerciseChunker(chunk,createDocumentIndex,search) {
     const groups = await createDocumentIndex([sized],async ts=>ts.map(t=>[t.length,1]),{
         sentenceGrouping:{maxSentences:2,minSimilarity:0}
     });
+    const largeCore = await chunk('Rotate the access keys. Revoke the old access keys.',{
+        strategy:'semantic',sizeUnit:'tokens',countTokens:s=>s.length,maxChunkSize:12,maxPassageSize:8,
+        index:true,embedBatch,returnEmbedding:false
+    });
+    const expandedTarget = await chunk('Rotate the access keys. Revoke the old access keys.',{
+        strategy:'semantic',sizeUnit:'tokens',countTokens:s=>s.length,maxChunkSize:12,maxPassageSize:200,
+        index:true,embedBatch,returnEmbedding:false
+    });
+    if (JSON.stringify(largeCore.chunks) !== JSON.stringify(expandedTarget.chunks)) throw new Error('Passage target changed chunks');
+    const largeCoreHits = await search(JSON.parse(JSON.stringify(largeCore)),[40,1],{countTokens:s=>s.length,distinct:false});
+    if (!largeCoreHits.some(h=>h.chunk.layout==='semantic' && h.passage.text===largeCore.chunks.at(-1).text)) {
+        throw new Error('Large semantic core was not searchable intact');
+    }
     return {
+        largeCore, largeCoreHits,
         document, search:await search(document,'second'), sections:await index.searchNodes('first'),
         collection:await search(JSON.parse(JSON.stringify([document,sized])),[6,1],{countTokens:s=>s.length}),
         bounded:await groups.search('five'), sentenceGroups:await groups.searchNodes('one',{types:['sentenceGroup']}),
@@ -26,6 +40,9 @@ export async function exerciseChunker(chunk,createDocumentIndex,search) {
         }),
         inlineMarkdown: await chunk('**First.** *Second.* ~~Third.~~',{format:'markdown',
             strategy:'semantic',sizeUnit:'tokens',maxChunkSize:12,countTokens:s=>s.length,embedBatch,returnEmbedding:false}),
+        htmlScopes: await chunk('<h1>Guide</h1><section><h2>Setup</h2><p>Inside.</p></section>' +
+            '<p>Outside.</p><article><p>Another article.</p></article>',{format:'html',strategy:'semantic',
+            sizeUnit:'tokens',maxChunkSize:300,countTokens:s=>s.length,embedBatch,returnEmbedding:false}),
         htmlStructure: await chunk('<section><h2>Mass</h2><table><tr><th>Fruit</th><th>Weight</th></tr>' +
             '<tr><td>Lime</td><td>130 g</td></tr><tr><td>Pear</td><td>200 g</td></tr></table>' +
             '<pre>  x &lt; y\n    z</pre></section>',{

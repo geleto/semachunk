@@ -34,7 +34,7 @@ export interface DocumentNode extends CitedText {
 export interface Chunk<Vector extends Embedding = number[]> {
 	text: string;
 	embedding?: Vector;
-	/** The source fragment or its prefixed text exceeds the token budget. It has no embedding. */
+	/** A structural fragment or its prefixed text exceeds the chunk token budget. It has no embedding. Semantic merge targets do not flag larger cores. */
 	tokenLimitExceeded?: true;
 }
 
@@ -66,6 +66,7 @@ type PassageFields<V extends Embedding, F extends DocumentFormat> =
         /** Indices of document nodes fully contained in this passage. */
         nodeIds:number[];
         embeddingText?:string;
+        /** Legacy snapshots may record an indivisible passage overflow. New passage targets never set this flag. */
         sizeLimitExceeded?:true;
         sourceRanges?:RangedChunk<V>['sourceRanges'];
     } &
@@ -111,9 +112,9 @@ export type IndexedDocument<V extends Embedding = number[], F extends DocumentFo
 export type ChunkOptions<V extends Embedding = number[], F extends DocumentFormat = DocumentFormat> = {
     format?: F;
     sourceId?: string;
-    /** Shared size target for structural merging and splitting, measured in sizeUnit. */
+    /** Size target in sizeUnit. Structural layouts merge and split at this target; semantic uses it only to limit new merges. */
     maxChunkSize?: number;
-    /** Hard ceiling for reading passages, including their core and neighboring source text. */
+    /** Expansion target for the core plus neighboring context. Larger cores are returned whole without neighbors. Never changes chunk construction. */
     maxPassageSize?: number;
     sectionRanges?: readonly {start:number, end:number, headingPath?:readonly string[]}[];
     joinParagraphs?: boolean;
@@ -152,12 +153,12 @@ export interface ReadingPassage extends CitedText {
     /** Recoverable source headings and list lead-ins associated with the core. */
     introductions:DocumentNode[];
 }
-/** Return the core chunk and fitting neighboring source text as a cited reading passage. */
+/** Return the whole core plus neighboring text that fits maxPassageSize. A larger core is returned alone. */
 export function getChunkPassage(doc:DocumentSnapshot<Embedding>, chunkIndex:number,
     options?:{neighbors?:0|1,countTokens?:(text:string)=>number}):ReadingPassage;
 export interface DocumentSearchOptions {
     limit?:number;
-    /** Use a bounded reading passage (1, default) or the core alone (0). Structural passages can span several chunks. */
+    /** Add context within maxPassageSize (1, default) or return the core alone (0). The core is always kept whole. */
     neighbors?:0|1;
     /** Suppress windows sharing at least 75% of the shorter source span. Default true. */
     distinct?:boolean;

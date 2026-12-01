@@ -165,11 +165,8 @@ async function compileIndex(documents, embed, provider, {
         }
         for (const n of sections) nodeEntry(n,sectionKeys.get(n.id),!fitsNode(n.text));
         if (docKey !== undefined) nodeEntry(doc.nodes[0],docKey,!fitsNode(doc.nodes[0].text));
-        for (const chunk of doc.chunks) {
-            if (!chunk.sizeLimitExceeded && !chunk.tokenLimitExceeded && chunk.text && !fits(chunk.text)) {
-                throw new RangeError('A core exceeds the passage budget. Rechunk the source before indexing it.');
-            }
-        }
+        // Cores may exceed the passage expansion target, especially for semantic
+        // chunks. They remain searchable and are returned whole without neighbors.
         const sentences = grouping && doc.chunks.map(c=>c.sizeLimitExceeded || c.tokenLimitExceeded ? [] : chunkSentences(doc,c));
         if (grouping?.threshold !== undefined && grouping.maxSentences>1) {
             const missing = new Set();

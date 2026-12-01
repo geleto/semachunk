@@ -11,7 +11,7 @@ test('nearest threshold resolves unattainable counts, plateaus and endpoints',()
     for (const [k,t] of wanted.entries()) assert.equal(nearestPartition(thresholds,i=>counts[i],k),t);
 });
 
-test('fitted capped and unlimited layouts match exhaustive public thresholds, including Markdown omissions',async ()=>{
+test('fitted finite-merge and unlimited layouts match exhaustive semantic thresholds, including omissions',async ()=>{
     const encoder={
         countTokens:text=>text.length,
         embed:async texts=>texts.map(t=>[0,2,4].map(i=>parseInt(sha256(t).slice(i,i+2),16)-128))

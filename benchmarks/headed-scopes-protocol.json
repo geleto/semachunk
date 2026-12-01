@@ -1,0 +1,97 @@
+{
+  "question": "Does preserving HTML scope ownership and restricting structural merging to headed sections improve retrieval?",
+  "date": "2026-11-30",
+  "baselineCommit": "6109b95",
+  "model": "text-embedding-3-small",
+  "dimensions": 1536,
+  "tokenizer": "cl100k_base",
+  "maxPassageSize": 512,
+  "arms": {
+    "before": "Committed runtime before scope changes.",
+    "ownership": "Preserve HTML article/section ownership and build headings inside their enclosing containers; retain unrestricted structural merging.",
+    "scoped": "Ownership fixes plus strict headed-section/article scopes in blocks and semantic traversal."
+  },
+  "configurations": [
+    {
+      "name": "blocks256-before",
+      "strategy": "blocks",
+      "maxChunkSize": 256,
+      "arm": "before"
+    },
+    {
+      "name": "blocks512-before",
+      "strategy": "blocks",
+      "maxChunkSize": 512,
+      "arm": "before"
+    },
+    {
+      "name": "semantic512-before",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "arm": "before"
+    },
+    {
+      "name": "blocks256-ownership",
+      "strategy": "blocks",
+      "maxChunkSize": 256,
+      "arm": "ownership"
+    },
+    {
+      "name": "blocks512-ownership",
+      "strategy": "blocks",
+      "maxChunkSize": 512,
+      "arm": "ownership"
+    },
+    {
+      "name": "semantic512-ownership",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "arm": "ownership"
+    },
+    {
+      "name": "blocks256-scoped",
+      "strategy": "blocks",
+      "maxChunkSize": 256,
+      "arm": "scoped"
+    },
+    {
+      "name": "blocks512-scoped",
+      "strategy": "blocks",
+      "maxChunkSize": 512,
+      "arm": "scoped"
+    },
+    {
+      "name": "semantic512-scoped",
+      "strategy": "semantic",
+      "maxChunkSize": 512,
+      "arm": "scoped"
+    }
+  ],
+  "fixed": {
+    "similarityThreshold": 0.15,
+    "semanticJoinParagraphs": true,
+    "neighbors": 1,
+    "limit": 5,
+    "distinct": true
+  },
+  "folds": [
+    "development",
+    "confirmation",
+    "fresh",
+    "holdout",
+    "replication"
+  ],
+  "primary": "Matched before/after comparisons with rerank:false. The ownership-only arm separates parser changes from merge-scope isolation. All configurations are prespecified; no size tuning.",
+  "secondary": "Repeat with the default rerank:true and identical query text. Report shared search pools separately.",
+  "metrics": [
+    "complete1",
+    "complete5",
+    "firstEvidenceF1",
+    "firstTokens",
+    "fiveTokens"
+  ],
+  "grading": "Reuse canonical citations, frozen questions/vectors, reference alternatives and domain-macro grading from structural-merge-budget.py. Do not inject new headings or change retrieval-only sectionRanges.",
+  "uncertainty": "Paired source-cluster bootstrap within domains, 2000 replicates, seed 20261129; original-pool validation combines confirmation/fresh/holdout/replication once per question.",
+  "controls": "Report no-native-heading inputs separately, actual changed core geometry, chunk counts and embedding footprint; test native HTML scope ownership with deterministic fixtures.",
+  "limits": "Existing reused splits, one embedding model, token sizing, retrieval outcomes only. Scope changes may alter parser metadata and consequently routing; ownership control quantifies that effect."
+}

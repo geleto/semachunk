@@ -5,7 +5,10 @@ import { packedRanges } from './packing.js';
 export async function chunkStructured(document, embed, options, capture) {
     const {source} = document;
     const { strategy, maxChunkSize, fits, fitsOverlap } = options;
-    const tree = (strategy !== 'pack' || capture) && document.tree(options);
+    // Rendering omissions, continuations and headings must not reintroduce size
+    // cuts after semantic boundaries have been chosen.
+    const treeOptions = strategy === 'semantic' ? {...options,maxChunkSize:Infinity,fits:undefined} : options;
+    const tree = (strategy !== 'pack' || capture) && document.tree(treeOptions);
     if (tree) capture?.tree?.(tree);
     let passages;
     if (strategy === 'blocks' || strategy === 'semantic') {

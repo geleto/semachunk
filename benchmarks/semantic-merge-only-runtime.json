@@ -1,0 +1,5 @@
+{
+  "implementationHash": "433a66e980d43d58e995c33746d6f38167510e7135931b4a116c0f53bb3e386d",
+  "baselineHash": "a81f43fd4fb0fe1aa820678e55037d5b3889284219539676163837dd85f4a761",
+  "patch": "2026-11-30-semantic-merge-only.patch"
+}

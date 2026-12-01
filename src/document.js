@@ -232,9 +232,12 @@ export function chunkPassageParts(doc, chunkIndex, neighbors, fits, measure) {
     if (neighbors !== 0 && neighbors !== 1) throw new RangeError('neighbors must be 0 or 1.');
     const chunk = doc.chunks[chunkIndex];
     if (!chunk) throw new RangeError('Unknown chunk index.');
-    if (chunk.sizeLimitExceeded || chunk.tokenLimitExceeded || !fits(chunk.text)) {
-        throw new RangeError('The core exceeds its passage budget. Rechunk the original input with a fitting maxChunkSize and prefix.');
+    if (chunk.sizeLimitExceeded || chunk.tokenLimitExceeded) {
+        throw new RangeError('The core exceeds its chunk budget. Rechunk the original input with a fitting maxChunkSize and prefix.');
     }
+    // The reading target limits extra context, never the core. Returning a subset
+    // of an oversized core would require an explicit reader policy of its own.
+    if (!fits(chunk.text)) return [undefined,chunk,undefined];
     const spans = sourceSpans(chunk);
     let before, after, beforeView, afterView;
     if (neighbors && spans.length) {
