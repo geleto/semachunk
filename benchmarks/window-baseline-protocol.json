@@ -1,0 +1,42 @@
+{
+  "version": 2,
+  "date": "2026-12-02",
+  "question": "How do semantic-anchored reader windows compare with ordinary 512-token windows at a fixed 256-token stride?",
+  "parent": "9ddba264740c0beb2109",
+  "baseline": {
+    "strategy": "semantic", "sizeUnit": "tokens", "maxChunkSize": 512,
+    "maxPassageSize": 512, "similarityThreshold": 0.15, "joinParagraphs": true,
+    "chunkPrefix": "", "neighbors": 1, "limit": 5, "distinct": true
+  },
+  "windowTokens": 512,
+  "strideTokens": 256,
+  "arms": ["semantic", "stride256"],
+  "semantic": "Exact existing getChunkPassage(...).text for semantic cores. Deduplicate identical cited source spans within a source, retaining the first rendering in source order. Embed and return the same text.",
+  "regions": "Use the production reader's authored section/article/record scope runs, ignoring retrievalOnly routing nodes. Clip the visible root view to each nonempty run. Ordinary windows never cross these runs.",
+  "stride256": "Standalone ordinary control: start every 256 tokens within each structural region, with a final end-aligned full window when necessary. Each window is at most 512 tokens. No semantic exception windows are added. This control uses no semantic counts or anchors. Report its differing index size and oversized-core handling; score differences do not isolate semantic placement alone.",
+  "tokenCuts": "Ordinary windows may cut sentences, but never a Unicode code point. Retokenize the final string and shrink the end until at most 512 tokens. Trim outer whitespace and preserve original source citations.",
+  "geometryCensus": "Before retrieval, report unique windows and semantic exceptions. Report unique embedding inputs, embedding tokens, text coverage and overlap alongside retrieval results. Deduplicate identical cited source spans within each arm.",
+  "scoring": {
+    "primary": "Window-only retrieval: cosine(query, embedding(window.text)), followed by the unchanged default lexical reranker in the secondary mode. No core, neighbour, paragraph or section blending in either window arm.",
+    "combinedDiagnostic": "Add the same frozen structural companion and its existing dense scores to each window arm. Its original expanded passages are cached as the displayed text. Window candidates still use their pure full-window cosine. This is not an exact replay of the old production semantic scorer.",
+    "reader": "No further expansion at search time. Every experimental window's embedding input equals its returned passage text.",
+    "retrieval": "Original source/collection pools, limit 5, existing 75% overlap suppression, queryText supplied to the default reranker, fixed cached query vectors."
+  },
+  "embedding": {
+    "model": "text-embedding-3-small", "dimensions": 1536, "hardTokenCeiling": 20000000,
+    "authorization": "User explicitly requested this experiment. Freeze exact missing-input hashes and numeric token allowances before each API phase.",
+    "driftAudit": "Freshly embed one <=512-token core and one query per development domain. Minimum cosine 0.9999 against frozen vectors. Stop on failure, with no threshold amendment."
+  },
+  "folds": ["development", "confirmation", "fresh", "holdout", "replication"],
+  "selection": "No parameter selection or threshold tuning. Both arms, both retrieval modes and both index compositions are fixed before outcomes. Development is an implementation/sanity run; freeze its artifact before evaluating the remaining folds.",
+  "primaryMetric": "Equal-domain macro complete@5 in window-only dense retrieval; complete@1 is a guardrail. Report default reranking and the common-companion diagnostic.",
+  "decision": {
+    "noninferiorityComplete5": 0.01,
+    "noninferiorityComplete1": 0.005,
+    "criterion": "Call fixed-stride windows an equally effective alternative only if the paired 95% lower bounds for ordinary minus semantic exceed -1pp complete@5 and -0.5pp complete@1 in the primary comparison, with no material contrary result under default reranking. A nonsignificant difference alone does not establish equivalence. Account for different candidate counts, sentence cuts and oversized-passage handling when interpreting the comparison.",
+    "superiority": "Require a paired 95% interval excluding zero and at least 1pp complete@5, without more than 0.5pp complete@1 loss, before claiming a practical winner.",
+    "production": "Do not change library defaults solely from reused-fold results. Commit a demonstrated successful experiment under the user's standing instruction; otherwise preserve the findings for review."
+  },
+  "uncertainty": {"method": "paired source-cluster bootstrap within domains", "replicates": 2000, "seed": 20261129},
+  "validation": "These non-development folds were used in earlier studies. This is a fixed follow-up comparison, not independent confirmation."
+}

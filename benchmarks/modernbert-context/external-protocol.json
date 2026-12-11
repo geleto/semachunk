@@ -1,0 +1,9 @@
+{
+  "fold": "external",
+  "dataset": "QASPER v0.3 development release",
+  "asset": {"name":"qasper-train-dev-v0.3.tgz","url":"https://qasper-dataset.s3.us-west-2.amazonaws.com/qasper-train-dev-v0.3.tgz","checksum":"a28fdf966db827bcee3d873107d6b6669864fb7ca8fbf73a192f5e39191bdb5a"},
+  "salt": "ModernBERT-independent-v1/",
+  "papers": 16,
+  "rule": "Exclude all paper IDs in the five historical folds and in the older semantic-settings manifests. Order remaining IDs by SHA256(salt+ID). Take the first 16 papers with an unambiguous published text reference. Keep every question with at least one fully mappable annotation. Reuse the repository's existing QASPER Markdown/evidence mapping. Rank within each paper, apply the frozen historical development thresholds, and report separately.",
+  "indexTokenCeiling": 2000000
+}

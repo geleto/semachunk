@@ -1,0 +1,23 @@
+{
+  "version": 1,
+  "model": "answerdotai/ModernBERT-base",
+  "revision": "8949b909ec900327062f0ebf497f51aef5e6f0c8",
+  "graph": "onnx/model_int8.onnx",
+  "graphSHA256": "fba16e64c4df66d18dcbd14988354cb062f7fc7ba3a9d58b81881c81b9e99dac",
+  "folds": ["development","confirmation","fresh","holdout","replication"],
+  "controlSizes": [512,768,1024],
+  "outputBudget": 512,
+  "candidateBudget": 1024,
+  "globalLayers": [0,3,6,9,12,15,18,21],
+  "rawThresholds": [0.01,0.03,0.08],
+  "learnedThresholds": [0.25,0.5,0.75],
+  "evidenceBudget": 2048,
+  "embedding": {"model":"text-embedding-3-small","dimensions":1536,"hardTokenCeiling":14000000},
+  "geometry": "Keep every original semantic core. Construct native 512, 768 and 1024 chunk context windows within authored scopes. For selection, protect the core and score whole outside parser units from 1024. Independently threshold each candidate, then pack admitted units by score while the exact rendered cl100k text fits 512. Preserve source order and original contiguous text. If the core fills or exceeds 512, use the core alone. An unscorable boundary or model input falls back to the ordinary 512 window. Deduplicate only after selection.",
+  "rawScore": "Mean attention probabilities over heads and the eight global layers. The sentence score is the geometric mean of core-to-sentence total attention averaged over core queries and sentence-to-core total attention averaged over sentence queries. Exclude special and whitespace-only positions. No window-length multiplier.",
+  "learnedScore": "One regularized linear logistic sentence classifier on frozen ModernBERT states. Predict overlap with cited evidence anywhere in the development source. Inputs are the sentence's mean contextual representation, cosine with the core, both directed attention masses, length, distance and side. Weight sources equally and balance the two classes in training. These are weak labels. The scorer receives no question or evidence at indexing time. Train out of fold by source for development threshold selection, then refit on all development sources.",
+  "selection": "For each scorer choose the threshold maximizing the mean of dense and reranked complete evidence coverage within five hits and a 2048-token prefix budget on development. Break ties by average complete first-hit coverage and then fewer returned tokens. Choose the better family on those same metrics, preferring raw attention on an exact tie. Freeze both thresholds and the primary family before validation retrieval.",
+  "comparison": "Embed and return identical text. Report window-only dense and default first-hit, top-five, first-hit evidence F1, returned tokens and complete top-five within 2048 tokens. The budget uses whole ranked passages in order and stops before the first one that would exceed it. Report structural companion scores separately. Use equal-domain averages and 2000 paired source-cluster bootstrap draws.",
+  "success": "The frozen primary must either improve budgeted top-five coverage over ordinary 512 by at least one percentage point with paired lower bound above zero in one ranking mode and lower bounds above -0.5 points for the other mode's budgeted coverage and both first-hit scores, or match ordinary 1024 on all four first-hit/top-five lower bounds above -0.5 points while returning at least 20% fewer top-five tokens. When the simpler ordinary 512 already delivers the same qualifying result, retain it.",
+  "scope": "Four historical validation folds are reused. They are distinct from training but were inspected in earlier work. Report new-source corroboration separately when available. No approval or routing to production follows from the name of a fold."
+}

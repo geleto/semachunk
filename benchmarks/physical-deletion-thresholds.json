@@ -1,0 +1,11 @@
+{
+  "parent": "a861134f7756095bce9c",
+  "question": "How much more context can physical deletion free above the previously validated conservative threshold while preserving evidence coverage?",
+  "controlThreshold": 0.0006474764832546026,
+  "thresholds": [0.00075, 0.0009, 0.0011, 0.00135, 0.00165, 0.0021369702113062574],
+  "margin": 0.005,
+  "scoring": "Reuse the measured change to aligned core token states after physically deleting each candidate and re-encoding all six MiniLM layers. Score each candidate against the intact passage. Delete every candidate below the numeric threshold in a single cut at each semantic anchor, then deduplicate the rendered passages. Embed and return identical text.",
+  "selection": "Freeze the thresholds in increasing order before retrieval. An increase qualifies if it frees more validation WordPieces than the conservative control, all four development point changes from unpruned are at least -0.5 percentage points, and all four paired validation 95% lower bounds from unpruned exceed -0.5 points. Test increases in the frozen order, stopping promotion at the first failure. Report the entire curve, including subsequent results.",
+  "evaluation": "Use the same 758 development and 2,126 reused validation questions, exact source-evidence grader, window-only dense and default complete@1 and @5, and 2,000 paired source-cluster bootstrap samples within equally weighted domains. Report the shared structural-companion index separately. This is a follow-up on a previously inspected corpus.",
+  "controls": "Match the previous all-anchor unpruned and conservative-deletion passages, scores and ranks in every fold. Also reproduce the previous upper threshold on development. Verify every semantic core is covered by a final indexed passage."
+}

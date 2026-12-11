@@ -1,0 +1,37 @@
+{
+  "version": 1,
+  "purpose": "Synthetic sanity check only; frozen before attention inference, not retrieval evidence.",
+  "lengthTargets": [104, 232],
+  "padding": [
+    "The archive stores a copy of every report received during the year.",
+    "Staff review the schedule every Monday and record any changes in a notebook.",
+    "The office has a small meeting room with a window facing the street.",
+    "A printed map hangs near the entrance beside the notice board.",
+    "The afternoon session begins after a short break for tea and coffee.",
+    "Visitors can leave their names at the desk before entering the building.",
+    "The final page contains a list of dates and a space for signatures.",
+    "Several folders were moved from the lower shelf to the cabinet upstairs.",
+    "The weekly bulletin includes a photograph of the garden behind the building.",
+    "A maintenance worker checked the lights and replaced a damaged wall panel.",
+    "The front door opens onto a narrow path leading towards the main road.",
+    "The records are arranged by date in a series of clearly marked boxes.",
+    "A calendar beside the desk shows the remaining appointments for this month.",
+    "The morning report was printed on plain paper and placed in a folder.",
+    "The second floor has a quiet room used for reading and preparing notes.",
+    "A short introduction describes the history of the office and its location."
+  ],
+  "cases": [
+    {"id":"a1","family":"antecedent","coreFirst":false,"core":"She wrapped the shivering animal in a warm blanket.","relevant":"Maria rescued a stray dog from the cold river.","distractor":"Maria repaired a broken clock in the quiet office."},
+    {"id":"a2","family":"antecedent","coreFirst":true,"core":"It moves water through the pipe when the motor runs.","relevant":"The technician installed a new pump beside the water tank.","distractor":"The musician composed a new song beside the concert hall."},
+    {"id":"a3","family":"antecedent","coreFirst":false,"core":"They voted unanimously to approve the grant for the housing project.","relevant":"The six council members attended the public planning meeting.","distractor":"The six football players attended the annual training session."},
+    {"id":"a4","family":"antecedent","coreFirst":true,"core":"She hung it outside to dry before putting it back in the wardrobe.","relevant":"Anna washed a wool coat in the kitchen sink.","distractor":"Anna baked a fruit cake in the kitchen oven."},
+    {"id":"d1","family":"definition","coreFirst":false,"core":"The cache uses a lease to prevent two workers from changing the same record.","relevant":"A lease is a temporary right to hold a shared resource.","distractor":"A chord is a musical group of sweet notes played together."},
+    {"id":"d2","family":"definition","coreFirst":true,"core":"The loan charges compound interest each month.","relevant":"Compound interest includes interest on both principal and earlier interest.","distractor":"Public transport includes travel on both buses and local trains."},
+    {"id":"d3","family":"definition","coreFirst":false,"core":"The committee cannot approve the motion until a quorum is present.","relevant":"A quorum is the minimum number of members needed for a vote.","distractor":"A census is the official total number of people counted in a country."},
+    {"id":"d4","family":"definition","coreFirst":true,"core":"Each worker must acquire the semaphore before opening a database connection.","relevant":"A semaphore is a counter that limits access to shared resources.","distractor":"A telescope is a device that enlarges clear images of distant objects."},
+    {"id":"e1","family":"exception","coreFirst":false,"core":"All vehicles entering the restricted area must display a valid permit.","relevant":"Emergency vehicles may enter without a permit during a rescue.","distractor":"Delivery vehicles may park without a charge during the morning."},
+    {"id":"e2","family":"exception","coreFirst":true,"core":"The formatter normally places decorators on the same line as their declaration.","relevant":"However, decorators on classes remain on a separate line.","distractor":"However, inline comments on functions remain on a separate page."},
+    {"id":"e3","family":"exception","coreFirst":false,"core":"The laboratory is open until eight in the evening on weekends.","relevant":"Except for weekends, the laboratory closes at six each evening.","distractor":"Except for holidays, the library opens at nine each morning."},
+    {"id":"e4","family":"exception","coreFirst":true,"core":"Every child travelling on the train needs a paid ticket.","relevant":"However, young children under five travel free when accompanied by an adult.","distractor":"However, bags under five kilograms travel free when carried by a passenger."}
+  ]
+}

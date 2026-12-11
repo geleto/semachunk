@@ -1,0 +1,39 @@
+{
+  "version": 1,
+  "date": "2026-12-01",
+  "question": "Revisit global core/context weights, joint re-embedding, and whether attention selection benefits from either.",
+  "authorization": "User requested new re-embedding experiments; paid calls are restricted to exact inputs with a numeric token allowance frozen before each phase.",
+  "prior": "f0a58d8b169a53d93017",
+  "alphas": [1, 0.9, 0.7, 0.5, 0.3, 0],
+  "dropTargets": [0.25, 0.5, 0.75],
+  "folds": ["development", "confirmation", "fresh", "holdout", "replication"],
+  "baseline": {
+    "strategy": "semantic", "sizeUnit": "tokens", "maxChunkSize": 512,
+    "maxPassageSize": 512, "similarityThreshold": 0.15, "joinParagraphs": true,
+    "chunkPrefix": "", "neighbors": 1, "limit": 5, "distinct": true
+  },
+  "vectorBlend": "Normalize alpha*C+(1-alpha)*mean(unit(retained N)). C is unit length. The neighbour mean is not separately normalized. Redistribution divides by retained count; removal divides by original count. No retained neighbour uses C.",
+  "jointBlend": "Normalize alpha*C+(1-alpha)*unit(E). E embeds full eligible retained previous chunk, core, retained next chunk in source order separated by two newlines. Alpha zero is E alone. No retained neighbour reuses C.",
+  "readerControl": "Embed the literal current getChunkPassage(...).text, then blend with C. This control can contain more than the immediate neighbour chunks and is reported separately.",
+  "scope": "Only semantic centre vectors change. Core geometry, cached queries/core vectors, structural companion, paragraph/section terms, displayed passages and citations stay fixed.",
+  "selector": "Reuse prior all-six-layer symmetric MiniLM boundary scores and development-calibrated thresholds. Unscorable boundaries are retained. Failed synthetic fixtures remain a limitation.",
+  "embedding": {
+    "model": "text-embedding-3-small", "dimensions": 1536, "maximumInputTokens": 8191,
+    "oversize": "Reuse core embedding and record fallback; do not truncate or pool a joint window.",
+    "hardTokenCeiling": 20000000,
+    "driftAudit": "Freshly embed one <=512-token core and one query per development domain. Require cosine >=0.9999 against the frozen vectors before corpus calls.",
+    "auditCache": "9b1fb806b04e53a7119c/audit-embeddings",
+    "auditAmendment": "Before any retrieval outcomes or corpus embedding calls: the initial 0.99999 heuristic failed on one spoken core at 0.9999850098470615; the other 13 inputs exceeded 0.9999995. Accept a 0.9999 minimum, retain the original audit and its cost, and treat small retrieval differences cautiously."
+  },
+  "selection": {
+    "nearTie": 0.0015, "minimumGain": 0.01, "maximumComplete1Loss": 0.005,
+    "families": ["vector-all", "vector-attention", "vector-cosine", "joint-all", "joint-attention", "joint-cosine", "reader-all"],
+    "nominees": "One dense and one default nominee per family, selected on development only; plus core/current controls and alpha-zero joint/reader arms using the dense nominees' selectors.",
+    "tieBreak": "Within 0.15pp on complete@5, then complete@1, prefer no selector, vectors over joint over reader, fewer drops, redistribution over removal, and alpha closest to 0.7.",
+    "randomControls": "For each dense attention nominee (vector and joint), use 20 masks shuffled within source and ordered endpoint-weight strata, plus a cosine mask with exactly the same drop count. All weights and selectors frozen before validation.",
+    "decision": "A worthwhile dense gain is >=1pp complete@5, paired CI excluding zero and no >0.5pp complete@1 loss against current and the strongest development-selected simpler comparator. Production promotion additionally requires default-mode support. Attention must also beat its random mean and matched cosine control. Prefer the simpler approach for similar results."
+  },
+  "randomSeeds": [1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20],
+  "uncertainty": {"method": "paired source-cluster bootstrap within domains", "replicates": 2000, "seed": 20261129},
+  "validation": "Existing non-development folds have been used previously. Frozen follow-up comparison, not independent confirmation. No retuning after their outcomes."
+}

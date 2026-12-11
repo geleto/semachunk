@@ -1,0 +1,1626 @@
+{
+  "decision": "STOP_RELATION_GATE",
+  "planCommit": "9874721",
+  "stamp": {
+    "protocolHash": "420e1f8e9664ca747d34a78cce42317d45bc3d498630dae28b509b8efa133ee5",
+    "runtimeHash": "913a0e203171d8ea27fe7b00aa3a93fd489877bb2c7053a14f6f6b04b543a371",
+    "runtimeLockHash": "76b1bbce6d7b8f010af4f2260fa9e5d53c3d4f6b7c1b70e911fc01981870570f",
+    "rootLockHash": "51dfccd20149b184f012e07dcf27deb9f32a7f78efafc71fd0b93186a3610380",
+    "benchmarkHash": "3f167bf042be8af5dba2315c14a2cb3ed5dc817957b7e2ecb12caaa9e9d5744a",
+    "node": "24.14.1",
+    "platform": "win32",
+    "arch": "x64"
+  },
+  "artifactDirectory": ".cache/attention-context/ecf8da3a09db8cba0a90",
+  "analysisScriptSHA256": "f47eb1b3b9eaf843f5a068c8f979bc7e309eced95db833bba7bc120ac8ba7617",
+  "gradingCodeSHA256": {
+    "structural-merge-budget.py": "00bcf5a7d764aee1b818c9fa93a62ac52aa7899e2031df26cd573a6e1312f380",
+    "paragraph-ranking.py": "a99b6acbf44d0393d61a31df61f448813d970492b3d87a29486ea34fc9f31717",
+    "bounded-passages.py": "4ff17afd5d68639e3b50432625fda2ff2deeeaa388ba68ad99bc5fbac0ce77b2",
+    "context-retrieval-score.py": "4f69f7444c035b44c93ec6cda93a42d4612d5abbc4fef468f13d569e8773d01e"
+  },
+  "pythonVersion": "3.14.8 (tags/v3.14.8:8e6e75d, Sep 30 2026, 18:19:33) [MSC v.1944 64 bit (AMD64)]",
+  "numpyVersion": "2.5.5",
+  "newEmbeddingTokens": 0,
+  "developmentQueries": 758,
+  "census": {
+    "sources": 66,
+    "semanticCores": 871,
+    "eligibleBoundaries": 381,
+    "uniqueScorableInputs": 380,
+    "reasons": {
+      "scorable": 380,
+      "edge-pair-too-long": 1
+    },
+    "endpointSignatures": {
+      "0,0.3": 26,
+      "0.3,0": 4,
+      "0.3,0.15": 25,
+      "0.15,0.15": 173,
+      "0.15,0": 40,
+      "0,0.15": 52,
+      "0.15,0.3": 37,
+      "0.3,0.3": 24
+    },
+    "historical": {
+      "sources": 66,
+      "equalGeometry": 66,
+      "equalVectors": 66,
+      "stamp": {
+        "implementationHash": "433a66e980d43d58e995c33746d6f38167510e7135931b4a116c0f53bb3e386d",
+        "protocolHash": "9e3d9692f6aaa91ae4695076a2bb1b8d8c1ec7c7e7de00d0194b51300434c16f",
+        "model": "text-embedding-3-small",
+        "dimension": 1536,
+        "smoke": false
+      }
+    },
+    "coreFits256": 509,
+    "coreFits512": 794,
+    "zeroUnitCores": 0,
+    "seconds": 20.6990743,
+    "rss": 1163247616
+  },
+  "unitTypes": {
+    "sentence": 8179,
+    "heading": 433,
+    "code": 21,
+    "paragraph": 282,
+    "table": 89
+  },
+  "coreWordPiecesIncludingSpecials": {
+    "median": 199.0,
+    "p90": 506.0,
+    "p95": 524.5,
+    "maximum": 7356.0
+  },
+  "modelContract": {
+    "layers": [
+      {
+        "layer": 0,
+        "shape": [
+          1,
+          12,
+          12,
+          12
+        ],
+        "min": 3.367009925946116e-20,
+        "max": 0.9999951124191284,
+        "maxRowSumError": 1.3783574104309082e-07
+      },
+      {
+        "layer": 1,
+        "shape": [
+          1,
+          12,
+          12,
+          12
+        ],
+        "min": 2.7171443761631053e-08,
+        "max": 0.9864054322242737,
+        "maxRowSumError": 1.6722333384677768e-07
+      },
+      {
+        "layer": 2,
+        "shape": [
+          1,
+          12,
+          12,
+          12
+        ],
+        "min": 1.6449763506898307e-06,
+        "max": 0.9893075823783875,
+        "maxRowSumError": 1.887474354589358e-07
+      },
+      {
+        "layer": 3,
+        "shape": [
+          1,
+          12,
+          12,
+          12
+        ],
+        "min": 4.929821443511173e-05,
+        "max": 0.997089684009552,
+        "maxRowSumError": 1.3958197087049484e-07
+      },
+      {
+        "layer": 4,
+        "shape": [
+          1,
+          12,
+          12,
+          12
+        ],
+        "min": 1.060894919646671e-05,
+        "max": 0.9865989685058594,
+        "maxRowSumError": 2.2130552679300308e-07
+      },
+      {
+        "layer": 5,
+        "shape": [
+          1,
+          12,
+          12,
+          12
+        ],
+        "min": 0.0010531176812946796,
+        "max": 0.951291024684906,
+        "maxRowSumError": 1.51805579662323e-07
+      }
+    ],
+    "calls": 1,
+    "modelMs": 9.940200000000004,
+    "peakRss": 276799488
+  },
+  "fixtures": {
+    "fixtureHash": "178cb2ad977fa6589d8fcade0c372530a3eaceae36e4d127aead9b885334d13a",
+    "allLayers": {
+      "wins": 18,
+      "total": 24,
+      "families": {
+        "antecedent": {
+          "wins": 7,
+          "total": 8
+        },
+        "definition": {
+          "wins": 8,
+          "total": 8
+        },
+        "exception": {
+          "wins": 3,
+          "total": 8
+        }
+      },
+      "bands": {
+        "<=128": {
+          "wins": 8,
+          "total": 12
+        },
+        "129-256": {
+          "wins": 10,
+          "total": 12
+        }
+      },
+      "orders": {
+        "false": {
+          "wins": 11,
+          "total": 12
+        },
+        "true": {
+          "wins": 7,
+          "total": 12
+        }
+      },
+      "pass": false
+    },
+    "upperLayers": {
+      "wins": 16,
+      "total": 24,
+      "families": {
+        "antecedent": {
+          "wins": 7,
+          "total": 8
+        },
+        "definition": {
+          "wins": 7,
+          "total": 8
+        },
+        "exception": {
+          "wins": 2,
+          "total": 8
+        }
+      },
+      "bands": {
+        "<=128": {
+          "wins": 7,
+          "total": 12
+        },
+        "129-256": {
+          "wins": 9,
+          "total": 12
+        }
+      },
+      "orders": {
+        "false": {
+          "wins": 9,
+          "total": 12
+        },
+        "true": {
+          "wins": 7,
+          "total": 12
+        }
+      },
+      "pass": false
+    },
+    "selectedLayers": null,
+    "rows": [
+      {
+        "id": "a1-104",
+        "family": "antecedent",
+        "band": "<=128",
+        "coreFirst": false,
+        "tokens": 101,
+        "relevant": 1.1059396585661232,
+        "relevantUpper": 1.2838323143973893,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.1059396585661232
+          },
+          "excludedMass": [
+            0.11360142013767041,
+            0.4084191439506523,
+            0.4351889141283278,
+            0.45299463447945837,
+            0.48405946761541446,
+            0.2808069565322552
+          ]
+        },
+        "distractor": 1.0133151840996661,
+        "distractorUpper": 1.1727862887175555,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.0133151840996661
+          },
+          "excludedMass": [
+            0.1132251743443592,
+            0.4086797874320228,
+            0.42456018407868973,
+            0.4546543214796238,
+            0.4927977271691154,
+            0.2807214170647817
+          ]
+        }
+      },
+      {
+        "id": "a1-232",
+        "family": "antecedent",
+        "band": "129-256",
+        "coreFirst": false,
+        "tokens": 224,
+        "relevant": 1.619787307229054,
+        "relevantUpper": 1.8271516809601391,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.619787307229054
+          },
+          "excludedMass": [
+            0.08883742972416309,
+            0.30814269235685204,
+            0.3132916090884644,
+            0.3385301334102252,
+            0.4449476207070839,
+            0.21458450755959435
+          ]
+        },
+        "distractor": 1.3797224161465738,
+        "distractorUpper": 1.5170697123340393,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.3797224161465738
+          },
+          "excludedMass": [
+            0.08881384045994441,
+            0.3104434422626301,
+            0.3099603661466093,
+            0.34293095214156105,
+            0.43933701498188504,
+            0.21685475378385233
+          ]
+        }
+      },
+      {
+        "id": "a2-104",
+        "family": "antecedent",
+        "band": "<=128",
+        "coreFirst": true,
+        "tokens": 103,
+        "relevant": 0.892655233056388,
+        "relevantUpper": 0.9524849074784699,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.892655233056388
+          },
+          "excludedMass": [
+            0.10983973000116465,
+            0.4115937870560291,
+            0.41978178369157615,
+            0.43946648104824504,
+            0.4498371156741961,
+            0.29615556969414075
+          ]
+        },
+        "distractor": 0.8114662204933646,
+        "distractorUpper": 0.8388309712842622,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.8114662204933646
+          },
+          "excludedMass": [
+            0.10873373131843059,
+            0.4061906249745895,
+            0.42794485942951366,
+            0.44105918454157667,
+            0.47127762089827574,
+            0.3022051301404221
+          ]
+        }
+      },
+      {
+        "id": "a2-232",
+        "family": "antecedent",
+        "band": "129-256",
+        "coreFirst": true,
+        "tokens": 226,
+        "relevant": 1.6515290856826077,
+        "relevantUpper": 1.4399320556253197,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.6515290856826077
+          },
+          "excludedMass": [
+            0.08746276567421503,
+            0.3111345244659618,
+            0.3100682603895855,
+            0.33229348239313333,
+            0.400537244206428,
+            0.22235502582425953
+          ]
+        },
+        "distractor": 1.523441958384371,
+        "distractorUpper": 1.3228623637754702,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.523441958384371
+          },
+          "excludedMass": [
+            0.08696621409466698,
+            0.3100962833727275,
+            0.316614517055179,
+            0.33392911712305834,
+            0.4050158643739507,
+            0.2247281046272633
+          ]
+        }
+      },
+      {
+        "id": "a3-104",
+        "family": "antecedent",
+        "band": "<=128",
+        "coreFirst": false,
+        "tokens": 103,
+        "relevant": 1.0541441519806711,
+        "relevantUpper": 1.1523810021296443,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.0541441519806711
+          },
+          "excludedMass": [
+            0.10661213501282303,
+            0.40184490250902205,
+            0.43362657233029567,
+            0.45245098266661204,
+            0.462271222877849,
+            0.2788860643929076
+          ]
+        },
+        "distractor": 1.0321791435288319,
+        "distractorUpper": 1.1390561997649418,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.0321791435288319
+          },
+          "excludedMass": [
+            0.10671184960042195,
+            0.4023974343438267,
+            0.4259746775347064,
+            0.4530120073939264,
+            0.46645639602647243,
+            0.29032428581485614
+          ]
+        }
+      },
+      {
+        "id": "a3-232",
+        "family": "antecedent",
+        "band": "129-256",
+        "coreFirst": false,
+        "tokens": 226,
+        "relevant": 1.5139831778108264,
+        "relevantUpper": 1.6466489918753107,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.5139831778108264
+          },
+          "excludedMass": [
+            0.08728913786730101,
+            0.30531708826066756,
+            0.3146625081758115,
+            0.33357254055561947,
+            0.41904140282659513,
+            0.21982653630686178
+          ]
+        },
+        "distractor": 1.4715543878061321,
+        "distractorUpper": 1.606486621094259,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.4715543878061321
+          },
+          "excludedMass": [
+            0.087367479808683,
+            0.30554582763337346,
+            0.3116028496612224,
+            0.33431318854631564,
+            0.42119919787311577,
+            0.22888737611687182
+          ]
+        }
+      },
+      {
+        "id": "a4-104",
+        "family": "antecedent",
+        "band": "<=128",
+        "coreFirst": true,
+        "tokens": 92,
+        "relevant": 0.6774419466149159,
+        "relevantUpper": 0.6649330263945493,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.6774419466149159
+          },
+          "excludedMass": [
+            0.11508447656714689,
+            0.41546482211532226,
+            0.4315323020701501,
+            0.4476301372798392,
+            0.46210381904640546,
+            0.2878188609012803
+          ]
+        },
+        "distractor": 0.7012357746643947,
+        "distractorUpper": 0.7381339714625921,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.7012357746643947
+          },
+          "excludedMass": [
+            0.11575002388962059,
+            0.4133885558208149,
+            0.4307222017519008,
+            0.4435255361852289,
+            0.46416225999584504,
+            0.28253540373237823
+          ]
+        }
+      },
+      {
+        "id": "a4-232",
+        "family": "antecedent",
+        "band": "129-256",
+        "coreFirst": true,
+        "tokens": 228,
+        "relevant": 1.5081478781672446,
+        "relevantUpper": 1.2892756885250134,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.5081478781672446
+          },
+          "excludedMass": [
+            0.08763747994343518,
+            0.3052341693420486,
+            0.3112064084049185,
+            0.3326749411050852,
+            0.4095973025469042,
+            0.22163195617805465
+          ]
+        },
+        "distractor": 1.442676735020253,
+        "distractorUpper": 1.2544989727853129,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.442676735020253
+          },
+          "excludedMass": [
+            0.08766562564668488,
+            0.30583437814531417,
+            0.31083870892935767,
+            0.32995687317778705,
+            0.4132228570387513,
+            0.22101322251355263
+          ]
+        }
+      },
+      {
+        "id": "d1-104",
+        "family": "definition",
+        "band": "<=128",
+        "coreFirst": false,
+        "tokens": 95,
+        "relevant": 0.8914617333700566,
+        "relevantUpper": 1.0686889983623693,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 0.8914617333700566
+          },
+          "excludedMass": [
+            0.1106792687760006,
+            0.4034185369441293,
+            0.414370271155209,
+            0.4123602107185533,
+            0.45399906365294485,
+            0.2635196132404692
+          ]
+        },
+        "distractor": 0.8860801918153949,
+        "distractorUpper": 1.0846877482319528,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 0.8860801918153949
+          },
+          "excludedMass": [
+            0.10970972363983961,
+            0.4063279961268532,
+            0.42242405944466466,
+            0.4219557980160571,
+            0.4881929759466241,
+            0.2648378685248327
+          ]
+        }
+      },
+      {
+        "id": "d1-232",
+        "family": "definition",
+        "band": "129-256",
+        "coreFirst": false,
+        "tokens": 231,
+        "relevant": 1.2573526883383592,
+        "relevantUpper": 1.464638137666201,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.2573526883383592
+          },
+          "excludedMass": [
+            0.08657941340768394,
+            0.3034524009975222,
+            0.30471062820360095,
+            0.3175362762775438,
+            0.41049362363852865,
+            0.20642810242787096
+          ]
+        },
+        "distractor": 1.212872671465755,
+        "distractorUpper": 1.4544441507169512,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.212872671465755
+          },
+          "excludedMass": [
+            0.08629847795413577,
+            0.3057439419643089,
+            0.3085522136255051,
+            0.3181646192594869,
+            0.42213948405242935,
+            0.2163834056217232
+          ]
+        }
+      },
+      {
+        "id": "d2-104",
+        "family": "definition",
+        "band": "<=128",
+        "coreFirst": true,
+        "tokens": 100,
+        "relevant": 1.1714725290547958,
+        "relevantUpper": 1.3401342658372795,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.1714725290547958
+          },
+          "excludedMass": [
+            0.11124785396788447,
+            0.40958518358191703,
+            0.43279746784960677,
+            0.43681838904797154,
+            0.4820408603169366,
+            0.27862070219934715
+          ]
+        },
+        "distractor": 0.9384254035989972,
+        "distractorUpper": 1.0336996158038267,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.9384254035989972
+          },
+          "excludedMass": [
+            0.11120030294841636,
+            0.4095590361674084,
+            0.4408197381625498,
+            0.4395113574417914,
+            0.47818766023393455,
+            0.2895795990134906
+          ]
+        }
+      },
+      {
+        "id": "d2-232",
+        "family": "definition",
+        "band": "129-256",
+        "coreFirst": true,
+        "tokens": 223,
+        "relevant": 2.08900714560752,
+        "relevantUpper": 2.0235296646440264,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 2.08900714560752
+          },
+          "excludedMass": [
+            0.08804544731839524,
+            0.31258488266760354,
+            0.3111191015848614,
+            0.3337726604808841,
+            0.42455699250954226,
+            0.22291509525516304
+          ]
+        },
+        "distractor": 1.6734759971143969,
+        "distractorUpper": 1.4904602215562992,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.6734759971143969
+          },
+          "excludedMass": [
+            0.0879749961230039,
+            0.3129426175281654,
+            0.31333421932789984,
+            0.33236722799221075,
+            0.4244486594216362,
+            0.2262534049338023
+          ]
+        }
+      },
+      {
+        "id": "d3-104",
+        "family": "definition",
+        "band": "<=128",
+        "coreFirst": false,
+        "tokens": 95,
+        "relevant": 0.9381358833328156,
+        "relevantUpper": 1.1168231119029812,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 0.9381358833328156
+          },
+          "excludedMass": [
+            0.10798597274944195,
+            0.39888009548615627,
+            0.42068864055361777,
+            0.4223747219516115,
+            0.44712513859478414,
+            0.2556113784334892
+          ]
+        },
+        "distractor": 0.8555362221208181,
+        "distractorUpper": 1.0149934667100557,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 0.8555362221208181
+          },
+          "excludedMass": [
+            0.10661897157459868,
+            0.4032787799144352,
+            0.4295709543528423,
+            0.4388590009965379,
+            0.46090762741107694,
+            0.2666216722721211
+          ]
+        }
+      },
+      {
+        "id": "d3-232",
+        "family": "definition",
+        "band": "129-256",
+        "coreFirst": false,
+        "tokens": 231,
+        "relevant": 1.3490569820738594,
+        "relevantUpper": 1.5548607402164525,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.3490569820738594
+          },
+          "excludedMass": [
+            0.08531059951102563,
+            0.302247214064953,
+            0.3096465195562751,
+            0.32068979176780227,
+            0.4084830647481925,
+            0.2041789591148356
+          ]
+        },
+        "distractor": 1.1617239838627103,
+        "distractorUpper": 1.287340793753173,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "padding5",
+            "score": 1.1617239838627103
+          },
+          "excludedMass": [
+            0.08482429628159126,
+            0.30306778082406755,
+            0.3106164382600805,
+            0.32708187770263647,
+            0.42007795294905353,
+            0.21622005364544358
+          ]
+        }
+      },
+      {
+        "id": "d4-104",
+        "family": "definition",
+        "band": "<=128",
+        "coreFirst": true,
+        "tokens": 98,
+        "relevant": 0.6903540344327846,
+        "relevantUpper": 0.7905165522645666,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.6903540344327846
+          },
+          "excludedMass": [
+            0.11186267468995617,
+            0.41284621999952276,
+            0.4263582840724717,
+            0.4379636763789682,
+            0.4541480478422848,
+            0.26291209449922365
+          ]
+        },
+        "distractor": 0.6460576802426796,
+        "distractorUpper": 0.6898205214272564,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.6460576802426796
+          },
+          "excludedMass": [
+            0.10910953967186711,
+            0.40972460649441295,
+            0.42864098730348044,
+            0.4352673993588999,
+            0.46271950714853005,
+            0.28132175402370263
+          ]
+        }
+      },
+      {
+        "id": "d4-232",
+        "family": "definition",
+        "band": "129-256",
+        "coreFirst": true,
+        "tokens": 220,
+        "relevant": 1.2705806149133358,
+        "relevantUpper": 1.3953370140387908,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.2705806149133358
+          },
+          "excludedMass": [
+            0.08756876358032269,
+            0.3116338420163056,
+            0.3117904575197586,
+            0.33560126326489126,
+            0.4014632693551408,
+            0.21362156304406832
+          ]
+        },
+        "distractor": 1.1141772930882392,
+        "distractorUpper": 1.0382755843143634,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.1141772930882392
+          },
+          "excludedMass": [
+            0.08644569039513948,
+            0.31008530175360777,
+            0.31134019579684796,
+            0.33511269793290105,
+            0.40625504037833016,
+            0.22250573714977945
+          ]
+        }
+      },
+      {
+        "id": "e1-104",
+        "family": "exception",
+        "band": "<=128",
+        "coreFirst": false,
+        "tokens": 104,
+        "relevant": 1.011779146648726,
+        "relevantUpper": 1.1353327699752098,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.011779146648726
+          },
+          "excludedMass": [
+            0.10963679001747863,
+            0.4076103996453045,
+            0.4341314706518778,
+            0.43498541169249844,
+            0.44293218046016297,
+            0.285258849735212
+          ]
+        },
+        "distractor": 0.9192023021564394,
+        "distractorUpper": 1.042282968798073,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 0.9192023021564394
+          },
+          "excludedMass": [
+            0.10898055216732998,
+            0.4064554647805363,
+            0.4313188377235278,
+            0.433409569410869,
+            0.4463463639619863,
+            0.2886879170012738
+          ]
+        }
+      },
+      {
+        "id": "e1-232",
+        "family": "exception",
+        "band": "129-256",
+        "coreFirst": false,
+        "tokens": 227,
+        "relevant": 1.325350241512297,
+        "relevantUpper": 1.3690210366338647,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.325350241512297
+          },
+          "excludedMass": [
+            0.08786169646374985,
+            0.30770764057833194,
+            0.31660736327965605,
+            0.3292182440484301,
+            0.42170529945097623,
+            0.22323281777960638
+          ]
+        },
+        "distractor": 1.1546837331859345,
+        "distractorUpper": 1.232794030750545,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.1546837331859345
+          },
+          "excludedMass": [
+            0.08763371921772907,
+            0.30730747240599,
+            0.3148917096948249,
+            0.330764261408192,
+            0.4247793168940578,
+            0.22453055470262556
+          ]
+        }
+      },
+      {
+        "id": "e2-104",
+        "family": "exception",
+        "band": "<=128",
+        "coreFirst": true,
+        "tokens": 95,
+        "relevant": 0.7604806631316009,
+        "relevantUpper": 0.8499281214584898,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.7604806631316009
+          },
+          "excludedMass": [
+            0.1192510393588248,
+            0.422281211871761,
+            0.42725547176755324,
+            0.432034235688178,
+            0.45044529867599037,
+            0.29085652518965527
+          ]
+        },
+        "distractor": 0.7786180047940364,
+        "distractorUpper": 0.9265261830127,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.7786180047940364
+          },
+          "excludedMass": [
+            0.11967382190143608,
+            0.4186745064840165,
+            0.4228261044674067,
+            0.4258293853987762,
+            0.44087603503042455,
+            0.29196331282675564
+          ]
+        }
+      },
+      {
+        "id": "e2-232",
+        "family": "exception",
+        "band": "129-256",
+        "coreFirst": true,
+        "tokens": 231,
+        "relevant": 1.680907429408095,
+        "relevantUpper": 1.6953115912940893,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.680907429408095
+          },
+          "excludedMass": [
+            0.09083118511484023,
+            0.3093154981613909,
+            0.30559839983723364,
+            0.32453104811728817,
+            0.3953259881640887,
+            0.22861142300154758
+          ]
+        },
+        "distractor": 1.7685560966861114,
+        "distractorUpper": 1.9411432443910837,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.7685560966861114
+          },
+          "excludedMass": [
+            0.09069598362295218,
+            0.30955779150827445,
+            0.30349343057293093,
+            0.3250836792416676,
+            0.39344932080382444,
+            0.22630584618417848
+          ]
+        }
+      },
+      {
+        "id": "e3-104",
+        "family": "exception",
+        "band": "<=128",
+        "coreFirst": false,
+        "tokens": 92,
+        "relevant": 0.9310785829901392,
+        "relevantUpper": 1.04767190226289,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 0.9310785829901392
+          },
+          "excludedMass": [
+            0.12109215273272221,
+            0.4173534584485813,
+            0.42914487807687374,
+            0.43851688329656713,
+            0.46769851606080015,
+            0.31991968439581436
+          ]
+        },
+        "distractor": 0.946753246822376,
+        "distractorUpper": 1.098783351680627,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 0.946753246822376
+          },
+          "excludedMass": [
+            0.12242777095811667,
+            0.41308656785439,
+            0.4308346017111117,
+            0.4329795678859271,
+            0.4625719159358516,
+            0.2973740280132723
+          ]
+        }
+      },
+      {
+        "id": "e3-232",
+        "family": "exception",
+        "band": "129-256",
+        "coreFirst": false,
+        "tokens": 228,
+        "relevant": 1.2777151319126256,
+        "relevantUpper": 1.3303167573765906,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.2777151319126256
+          },
+          "excludedMass": [
+            0.0888482734018229,
+            0.30819304729563657,
+            0.31378436494213413,
+            0.33113300934057277,
+            0.4200534315361776,
+            0.2301028291763076
+          ]
+        },
+        "distractor": 1.248867641829134,
+        "distractorUpper": 1.3403378343066725,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "candidate",
+            "right": "core",
+            "score": 1.248867641829134
+          },
+          "excludedMass": [
+            0.08917715812325391,
+            0.3071773490651893,
+            0.31327426469291747,
+            0.33054127819559337,
+            0.41679370104498203,
+            0.22619000431451278
+          ]
+        }
+      },
+      {
+        "id": "e4-104",
+        "family": "exception",
+        "band": "<=128",
+        "coreFirst": true,
+        "tokens": 93,
+        "relevant": 0.7655007983980393,
+        "relevantUpper": 0.8184893581038448,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.7655007983980393
+          },
+          "excludedMass": [
+            0.12038282229772826,
+            0.4132076247384895,
+            0.4329333154554985,
+            0.4395937418296191,
+            0.4862491113212832,
+            0.29960689953259867
+          ]
+        },
+        "distractor": 0.7747894756201743,
+        "distractorUpper": 0.837507172776666,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 0.7747894756201743
+          },
+          "excludedMass": [
+            0.120815858921558,
+            0.41670813519772426,
+            0.43918450805608655,
+            0.44626984397833147,
+            0.47478904108383213,
+            0.2950150096238718
+          ]
+        }
+      },
+      {
+        "id": "e4-232",
+        "family": "exception",
+        "band": "129-256",
+        "coreFirst": true,
+        "tokens": 229,
+        "relevant": 1.5952924431843916,
+        "relevantUpper": 1.6097490397591967,
+        "relevantDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.5952924431843916
+          },
+          "excludedMass": [
+            0.09102269584130217,
+            0.31187609264955285,
+            0.31202746259890235,
+            0.3293713978006077,
+            0.41793408263756293,
+            0.22618666946406255
+          ]
+        },
+        "distractor": 1.6876741719539203,
+        "distractorUpper": 1.7712767002904564,
+        "distractorDiagnostics": {
+          "strongest": {
+            "left": "core",
+            "right": "candidate",
+            "score": 1.6876741719539203
+          },
+          "excludedMass": [
+            0.09125024662888494,
+            0.313168086921391,
+            0.31242257952907004,
+            0.32902208841858593,
+            0.4122945134313608,
+            0.2237464964561929
+          ]
+        }
+      }
+    ],
+    "stats": {
+      "calls": 49,
+      "modelMs": 1507.1408999999992,
+      "peakRss": 349978624
+    },
+    "elapsedSeconds": 2.7640594000000003
+  },
+  "excludedAttentionMassByLayer": {
+    "<=128/relevant": [
+      0.11310636135907019,
+      0.410208782195574,
+      0.4281507809835882,
+      0.43726579217317685,
+      0.46190915351158773,
+      0.28333109989553273
+    ],
+    "<=128/distractor": [
+      0.1127464434113329,
+      0.4095392912992526,
+      0.4295684761680401,
+      0.43886108100729543,
+      0.467440427570164,
+      0.2859322831709799
+    ],
+    "129-256/relevant": [
+      0.08810790732068807,
+      0.3080699244047355,
+      0.3112094236317669,
+      0.3299103990468403,
+      0.4145116101939352,
+      0.2194729570943527
+    ],
+    "129-256/distractor": [
+      0.08792614402972249,
+      0.3084141894487533,
+      0.31141179110770384,
+      0.3307723217616663,
+      0.4165844102702814,
+      0.22280158000414982
+    ]
+  },
+  "fixturePaddingMaxima": {
+    "distractor": 1
+  },
+  "controls": {
+    "keep/dense": {
+      "complete1": 0.5966733342469333,
+      "complete5": 0.818931015108484,
+      "firstF1": 0.28093658667400584,
+      "firstTokens": 349.16300604715195,
+      "topFiveTokens": 1703.8413635344082,
+      "domains": {
+        "fiction": {
+          "complete1": 0.7118959107806692,
+          "complete5": 0.9535315985130112
+        },
+        "spoken": {
+          "complete1": 0.34782608695652173,
+          "complete5": 0.6956521739130435
+        },
+        "faq": {
+          "complete1": 0.8181818181818182,
+          "complete5": 1.0
+        },
+        "finance": {
+          "complete1": 0.16666666666666666,
+          "complete5": 0.3333333333333333
+        },
+        "government": {
+          "complete1": 0.6857142857142857,
+          "complete5": 0.8928571428571429
+        },
+        "papers": {
+          "complete1": 0.5714285714285714,
+          "complete5": 0.8571428571428571
+        },
+        "boards": {
+          "complete1": 0.875,
+          "complete5": 1.0
+        }
+      }
+    },
+    "keep/default": {
+      "complete1": 0.6287364737981239,
+      "complete5": 0.8361234715318162,
+      "firstF1": 0.3037956768547354,
+      "firstTokens": 357.3390072862094,
+      "topFiveTokens": 1727.8668664766699,
+      "domains": {
+        "fiction": {
+          "complete1": 0.7527881040892194,
+          "complete5": 0.9721189591078067
+        },
+        "spoken": {
+          "complete1": 0.34782608695652173,
+          "complete5": 0.6521739130434783
+        },
+        "faq": {
+          "complete1": 0.8636363636363636,
+          "complete5": 1.0
+        },
+        "finance": {
+          "complete1": 0.3333333333333333,
+          "complete5": 0.5
+        },
+        "government": {
+          "complete1": 0.6571428571428571,
+          "complete5": 0.8714285714285714
+        },
+        "papers": {
+          "complete1": 0.5714285714285714,
+          "complete5": 0.8571428571428571
+        },
+        "boards": {
+          "complete1": 0.875,
+          "complete5": 1.0
+        }
+      }
+    },
+    "drop/dense": {
+      "complete1": 0.591258755291058,
+      "complete5": 0.8129853687070432,
+      "firstF1": 0.28072740148944797,
+      "firstTokens": 348.92237650133,
+      "topFiveTokens": 1697.7841692197987,
+      "domains": {
+        "fiction": {
+          "complete1": 0.7174721189591078,
+          "complete5": 0.9553903345724907
+        },
+        "spoken": {
+          "complete1": 0.30434782608695654,
+          "complete5": 0.6521739130434783
+        },
+        "faq": {
+          "complete1": 0.8181818181818182,
+          "complete5": 1.0
+        },
+        "finance": {
+          "complete1": 0.16666666666666666,
+          "complete5": 0.3333333333333333
+        },
+        "government": {
+          "complete1": 0.6857142857142857,
+          "complete5": 0.8928571428571429
+        },
+        "papers": {
+          "complete1": 0.5714285714285714,
+          "complete5": 0.8571428571428571
+        },
+        "boards": {
+          "complete1": 0.875,
+          "complete5": 1.0
+        }
+      }
+    },
+    "drop/default": {
+      "complete1": 0.6225252936739002,
+      "complete5": 0.836612812249516,
+      "firstF1": 0.30362690784231605,
+      "firstTokens": 356.91607844924704,
+      "topFiveTokens": 1726.5162000035184,
+      "domains": {
+        "fiction": {
+          "complete1": 0.7527881040892194,
+          "complete5": 0.9684014869888475
+        },
+        "spoken": {
+          "complete1": 0.30434782608695654,
+          "complete5": 0.6521739130434783
+        },
+        "faq": {
+          "complete1": 0.8636363636363636,
+          "complete5": 1.0
+        },
+        "finance": {
+          "complete1": 0.3333333333333333,
+          "complete5": 0.5
+        },
+        "government": {
+          "complete1": 0.6571428571428571,
+          "complete5": 0.8785714285714286
+        },
+        "papers": {
+          "complete1": 0.5714285714285714,
+          "complete5": 0.8571428571428571
+        },
+        "boards": {
+          "complete1": 0.875,
+          "complete5": 1.0
+        }
+      }
+    }
+  },
+  "controlDeltas": {
+    "dense": {
+      "dropMinusKeep": [
+        -0.0054145789558752225,
+        -0.005945646401440809
+      ],
+      "paired95CI": [
+        [
+          -0.01701362213529571,
+          0.0015584820795429219
+        ],
+        [
+          -0.01995127079939957,
+          0.0005891320488321423
+        ]
+      ]
+    },
+    "default": {
+      "dropMinusKeep": [
+        -0.006211180124223602,
+        0.0004893407176997193
+      ],
+      "paired95CI": [
+        [
+          -0.017562118178704938,
+          0.0016206164885613965
+        ],
+        [
+          -0.0010467170293531778,
+          0.002976190476190476
+        ]
+      ]
+    }
+  },
+  "controlEvidence": {
+    "dense/complete1/keepWins": {
+      "queries": 2,
+      "evidenceLocation": {
+        "display-context": 1,
+        "core": 1
+      },
+      "identities": [
+        [
+          "fiction",
+          "helge-hal-in-blue-hill",
+          "helge-hal-in-blue-hill/13"
+        ],
+        [
+          "spoken",
+          "qmsum-train-70",
+          "qmsum-train-70/3"
+        ]
+      ]
+    },
+    "dense/complete1/dropWins": {
+      "queries": 4,
+      "evidenceLocation": {
+        "display-context": 2,
+        "core": 2
+      },
+      "identities": [
+        [
+          "fiction",
+          "kari-woodencoat",
+          "kari-woodencoat/80"
+        ],
+        [
+          "fiction",
+          "old-dschang",
+          "old-dschang/14"
+        ],
+        [
+          "fiction",
+          "the-battle-of-the-birds",
+          "the-battle-of-the-birds/47"
+        ],
+        [
+          "fiction",
+          "the-corpse-watchers",
+          "the-corpse-watchers/17"
+        ]
+      ]
+    },
+    "dense/complete5/keepWins": {
+      "queries": 1,
+      "evidenceLocation": {
+        "both": 1
+      },
+      "identities": [
+        [
+          "spoken",
+          "qmsum-train-43",
+          "qmsum-train-43/9"
+        ]
+      ]
+    },
+    "dense/complete5/dropWins": {
+      "queries": 1,
+      "evidenceLocation": {
+        "core": 1
+      },
+      "identities": [
+        [
+          "fiction",
+          "kari-woodencoat",
+          "kari-woodencoat/63"
+        ]
+      ]
+    },
+    "default/complete1/keepWins": {
+      "queries": 5,
+      "evidenceLocation": {
+        "display-context": 1,
+        "core": 4
+      },
+      "identities": [
+        [
+          "fiction",
+          "helge-hal-in-blue-hill",
+          "helge-hal-in-blue-hill/13"
+        ],
+        [
+          "fiction",
+          "little-boy-blue",
+          "little-boy-blue/4"
+        ],
+        [
+          "fiction",
+          "little-boy-blue",
+          "little-boy-blue/13"
+        ],
+        [
+          "fiction",
+          "little-boy-blue",
+          "little-boy-blue/14"
+        ],
+        [
+          "spoken",
+          "qmsum-train-70",
+          "qmsum-train-70/3"
+        ]
+      ]
+    },
+    "default/complete1/dropWins": {
+      "queries": 4,
+      "evidenceLocation": {
+        "core": 4
+      },
+      "identities": [
+        [
+          "fiction",
+          "old-dschang",
+          "old-dschang/14"
+        ],
+        [
+          "fiction",
+          "the-battle-of-the-birds",
+          "the-battle-of-the-birds/6"
+        ],
+        [
+          "fiction",
+          "the-battle-of-the-birds",
+          "the-battle-of-the-birds/43"
+        ],
+        [
+          "fiction",
+          "the-battle-of-the-birds",
+          "the-battle-of-the-birds/72"
+        ]
+      ]
+    },
+    "default/complete5/keepWins": {
+      "queries": 2,
+      "evidenceLocation": {
+        "core": 2
+      },
+      "identities": [
+        [
+          "fiction",
+          "bamboo-cutter-moon-child",
+          "bamboo-cutter-moon-child/54"
+        ],
+        [
+          "fiction",
+          "helge-hal-in-blue-hill",
+          "helge-hal-in-blue-hill/60"
+        ]
+      ]
+    },
+    "default/complete5/dropWins": {
+      "queries": 1,
+      "evidenceLocation": {
+        "core": 1
+      },
+      "identities": [
+        [
+          "government",
+          "Loan Repayment Checklist | Federal Student Aid#1_0",
+          "acae4d83471d525ea43c0c69a7062151"
+        ]
+      ]
+    }
+  },
+  "limits": [
+    "Synthetic relation checks are not retrieval results.",
+    "Only development source/question outcomes were evaluated.",
+    "No attention/cosine/random retrieval comparison or validation was run after the failed gate.",
+    "Two length bands share twelve base cases; the 24 fixtures are not independent samples.",
+    "Evidence location is descriptive and does not establish the causal reason a key won."
+  ]
+}

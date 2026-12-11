@@ -1,0 +1,28 @@
+{
+  "version": 1,
+  "date": "2026-12-02",
+  "parent": "ef2face9110047c40995",
+  "question": "How many WordPieces can query-independent sentence pruning recover while preserving retrieval complete@1 and complete@5?",
+  "methods": ["length", "mass", "update", "mask", "delete"],
+  "massThresholds": [0.0025, 0.005, 0.015, 0.03, 0.06],
+  "scores": {
+    "length": "Number of full selector WordPieces in the context unit, including punctuation.",
+    "mass": "Last three layers, all heads. For each core unit average its query rows and sum forward attention to scored context pieces. Take the maximum over core units.",
+    "update": "Remove all keys of this unit from the last layer, renormalize each scored core query/head and recompute its projected value sum. Frobenius norm of the change divided by the original projection norm on those core queries.",
+    "mask": "Zero the entire candidate's attention mask in its original positions throughout all six layers. Mean 1-cosine between corresponding final states of all original core tokens.",
+    "delete": "Render an actual single-unit deletion, re-encode and align all verbatim core tokens by source occurrence. Use the same mean 1-cosine."
+  },
+  "removal": "Score every candidate against the original intact preview once. Simultaneously delete all whole non-core units scoring below a global threshold. Each window may keep all, some or none. Embed and return the resulting text. No refill, iterative deletion or directional expansion.",
+  "calibration": "Five absolute mass cutoffs. On development only, match the other families to each mass cutoff's aggregate count of removed context WordPieces. Keep equal scores together, preferring less removal on equal error. Freeze the numeric cutoffs before measuring retrieval. No per-window quota.",
+  "selection": {
+    "margin": 0.005,
+    "capacityTie": 0.01,
+    "priority": ["length", "mass", "update", "mask", "delete"],
+    "rule": "For each family, pick the cutoff with the most actual rendered WordPieces freed on development among nonempty cuts with window-only dense and default complete@1 and @5 all within 0.5 percentage points of unpruned. If none qualify, take the least worst margin violation, then most space, as diagnostic. Among qualifying model-family nominees freeze the one with greatest freed fraction of available context; within 1 percentage point prefer the cheaper family. If all fail, freeze least violation. Freeze length independently and replay every family at the primary's development capacity target for a matched comparison."
+  },
+  "validation": "Use every question and fallback window in the four reused validation folds. Primary success requires actual space freed and paired 95% lower bounds above -0.5 percentage points versus unpruned for all four window-only coverage metrics. Report signed changes, including any negative point estimates. Require development qualification to promote. Report combined structural-index metrics separately. When length also qualifies and recovers comparable or greater space (within 1 percentage point of available context), prefer length. Secondary family and matched results cannot replace the frozen primary.",
+  "resources": "Score initial windows locally with pinned MiniLM fp32 and the published 512-WordPiece eligibility. Reuse frozen initial attention features for mass. Reuse existing actual review ablations for parity checks. Cache outputs per window. Use cached text-embedding-3-small/1536 results and freeze new input lists and exact allowances before each embedding stage.",
+  "embedding": {"model": "text-embedding-3-small", "dimensions": 1536, "hardTokenCeiling": 6000000},
+  "folds": ["development", "confirmation", "fresh", "holdout", "replication"],
+  "uncertainty": "2,000 paired source-cluster bootstrap samples within equally weighted domains, seed 20261129. Reused validation and conditioning on earlier case audits limit independent confirmation."
+}

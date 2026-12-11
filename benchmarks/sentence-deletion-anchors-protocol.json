@@ -1,0 +1,9 @@
+{
+  "parent": "a861134f7756095bce9c",
+  "version": 1,
+  "reason": "The fixed-window benchmark deduplicated identical starting passages before pruning. Two different cores sharing a starting view can produce different final passages. On development, that removed the only indexed occurrence of an answer that lay inside the other semantic core.",
+  "geometry": "Score and protect each semantic core at its own anchor in source order, then deduplicate identical final citation spans. Preserve the same starting boundaries, overflow fallbacks, ranking, grader and empty freed space.",
+  "scores": "Reuse previously measured scores for existing source/core occurrences. Compute the same five scores for additional eligible anchors and check direct sentence attention against existing measurements. Preserve the exact numeric thresholds from the original development calibration.",
+  "selection": "The original total-attention primary, family nominees and matched levels were frozen before corrected retrieval. Replay all development settings and compare these same nominees on validation. Do not choose a different primary using the corrected outcomes.",
+  "inference": "Apply the original four coverage criteria and 0.5-percentage-point margin. Report space per original anchor, unique final index entries, before/after pruning-deduplication differences and all three window outcomes. The correction was triggered by inspection of development and after one original validation fold had been seen. All validation folds are reused."
+}
